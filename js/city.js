@@ -39,6 +39,7 @@
       var st = state(), w = st.world || {}, gar = W.places.find(function (p) { return p.id === "garaj"; });
       S = Wd.createSession(W, { x: w.x != null ? w.x : gar.x, z: w.z != null ? w.z : gar.z - 4, yaw: w.yaw != null ? w.yaw : -Math.PI / 2, seed: (st.seed || 7) + st.week * 31 + (st.day || 1) });
       var pm = D.cars.find(function (m) { return m.body === "sedan" && m.rarity === 2; }) || pool[0].model;
+      Wd.spawnCraft(W, S);
       S.policeModel = { model: pm, params: Object.assign(paramsFor(null, pm), { topSpeed: Math.max(paramsFor(null, pm).topSpeed, 52), accel: Math.max(paramsFor(null, pm).accel, 11) }) };
       // Oyuncunun aracı garaj önünde park hâlinde
       var vin = w.vin && E.findCar(st, w.vin) ? w.vin : (st.cars.find(function (c) { return !c.isRestorationProject; }) || {}).vin;
@@ -165,7 +166,14 @@
     function handleEvent(ev) {
       var st = state(), pv = Wd.playerVehicle(S);
       switch (ev.type) {
-        case "enter": var v = S.vehicles.find(function (q) { return q.id === ev.car; }); if (v) msg((v.own ? "" : v.rental ? "Kiralık · " : "") + v.model.brand + " " + v.model.model); break;
+        case "enter": var v = S.vehicles.find(function (q) { return q.id === ev.car; }); if (v) { var kind = v.p.kind; msg((v.own ? "" : v.rental || v.rented ? "Kiralık · " : "") + v.model.brand + " " + v.model.model + (kind === "heli" ? " · Shift yüksel, Boşluk alçal, W ileri" : kind === "plane" ? " · W gaz; " + Math.round(v.p.vRot * 3.6) + " km/s'de Shift ile kalk" : kind === "boat" ? " · W gaz, A/D dümen" : "")); } break;
+        case "exitBlocked": msg("⚠️ " + ev.reason); break;
+        case "craftTheft": { var tv0 = S.vehicles.find(function (q) { return q.id === ev.car; }); crime().carjacks++; msg("🚨 " + (tv0 ? tv0.model.brand + " " + tv0.model.model : "Araç") + " çalındı! Polis haberdar olabilir"); api.save(); break; }
+        case "roadblock": msg("🚧 İleride polis barikatı!"); break;
+        case "policeHeli": msg("🚁 Polis helikopteri peşinde!"); break;
+        case "takeoff": if (pv && ev.car === pv.id) msg("🛫 Kalkış!"); break;
+        case "landed": if (pv && ev.car === pv.id) { msg("🛬 Yumuşak iniş"); st.reputation += 1; } break;
+        case "wreck": if (pv && ev.car === pv.id) wasted(pv, ev); break;
         case "exit": var vx = S.vehicles.find(function (q) { return q.id === ev.car; }); if (vx) commitDamage(vx); break;
         case "speedcam": st.balance -= ev.fine; msg("📸 Hız kamerası: " + ev.speed + " km/s (sınır " + ev.limit + ") · ceza " + fmt(ev.fine)); toast("Hız cezası " + fmt(ev.fine) + " · " + ev.road, "warn"); api.save(); break;
         case "wanted": msg("🚨 Polis peşinde! " + "★".repeat(ev.stars)); break;
@@ -182,6 +190,17 @@
         case "ped": if (pv && ev.car === pv.id) msg("Yayaya çarptın!"); break;
       }
     }
+    function wasted(v, ev) {
+      if (ui.wasted) return; ui.wasted = true; msg(ev.water ? "🌊 Araç battı!" : "💥 Kaza! Araç parçalandı");
+      setTimeout(function () {
+        ui.wasted = false; var st = state(), pl = S.player, gar = W.places.find(function (p) { return p.id === "garaj"; });
+        pl.mode = "foot"; pl.vehicle = null; v.driven = false; v.ai = { type: "despawn" }; v.ghost = true;
+        pl.x = gar.x; pl.z = gar.z - 4; pl.vx = pl.vz = 0;
+        var fee = 500; st.balance -= fee; S.wanted.stars = 0; S.wanted.heat = 0; S.wanted.coolT = 0; S.wanted.seen = false; S.wanted.searching = false;
+        S.vehicles.forEach(function (q) { if (q.police && q.ai && q.ai.type !== "patrol") q.ai = { type: "despawn" }; });
+        toast("Hastanede kendine geldin · tedavi " + fmt(fee), "warn"); msg("🏥 Hastaneden çıktın (−" + fmt(fee) + ")"); view.camInit = false; api.save();
+      }, 2600);
+    }
     function updateHud(force) {
       var st = state(), pv = Wd.playerVehicle(S), pl = S.player;
       $("#wMoney").textContent = fmt(st.balance); $("#wMoney").classList.toggle("neg", st.balance < 0);
@@ -189,11 +208,12 @@
       var px = pv ? pv.x : pl.x, pz = pv ? pv.z : pl.z, area = Wd.areaAt(W, px, pz), ne = Wd.nearestEdge(W, px, pz, 30);
       $("#wArea").textContent = view.room ? "İçeride · " + view.room.place.name : (ne && ne.d < ne.edge.w / 2 + 6 ? ne.edge.name + " · " : "") + area.name;
       if (ui.mini) ui.mini.style.visibility = view.room ? "hidden" : "";
-      var stars = S.wanted.stars, se = $("#wStars"); se.innerHTML = stars ? '<span class="on">' + "★".repeat(stars) + '</span><span>' + "★".repeat(3 - stars) + '</span>' : ""; se.classList.toggle("flash", stars > 0);
+      var stars = S.wanted.stars, se = $("#wStars"); se.innerHTML = stars ? '<span class="on">' + "★".repeat(stars) + '</span><span>' + "★".repeat(5 - stars) + '</span>' : ""; se.classList.toggle("flash", stars > 0 && !!S.wanted.searching); se.title = S.wanted.searching ? "Polis seni arıyor — gözden uzak kal" : "";
       $("#wSpeed").hidden = !pv; $("#wX").hidden = !!pv || view.footCam > 0;
       if (view.camChanged) { msg("🎥 " + view.camChanged); view.camChanged = null; }
       if (pv) {
-        $("#wKmh").textContent = Math.round(Math.abs(pv.speed) * 3.6); $("#wGear").textContent = "km/s · " + (pv.gear < 0 ? "R" : pv.gear) + ". vites";
+        var air0 = pv.p.kind === "heli" || pv.p.kind === "plane";
+        $("#wKmh").textContent = Math.round(Math.abs(pv.speed) * 3.6); $("#wGear").textContent = air0 ? "km/s · ↑ " + Math.round(Math.max(0, (pv.y || 0) - Wd.groundAt(W, pv.x, pv.z))) + " m" : pv.p.kind === "boat" ? "km/s · deniz" : "km/s · " + (pv.gear < 0 ? "R" : pv.gear) + ". vites";
         $("#wNitro").style.width = (pv.nitro / Math.max(0.1, pv.p.nitroMax) * 100) + "%";
         var dm = pv.damage || 0, hd = $("#wDmg"); hd.style.width = dm + "%"; hd.style.background = dm > 70 ? "#e34f4f" : dm > 35 ? "#e8c15a" : "#2fbf71"; $("#wDmgPct").textContent = Math.round(dm) + "%";
       }
@@ -203,6 +223,7 @@
       else if (!pv) { var cj = !Wd.nearestEnterable(S, pl.x, pl.z, 3.5) && Wd.nearestCarjack(S, pl.x, pl.z); if (cj) pr = "<kbd>F</kbd> Aracı çal · " + esc(cj.model.brand + " " + cj.model.model); }
       if (view.room) {}
       else if (!pv) { var car = Wd.nearestEnterable(S, pl.x, pl.z, 3.5); if (car) pr = "<kbd>F</kbd> " + (car.own ? "Bin" : car.rental ? "Kiralığa bin" : "Bin") + " · " + esc(car.model.brand + " " + car.model.model); }
+      else if ((pv.p.kind === "heli" || pv.p.kind === "plane") && (pv.y || 0) > Wd.groundAt(W, pv.x, pv.z) + 1) pr = pv.p.kind === "heli" ? "<kbd>Shift</kbd> yüksel · <kbd>Boşluk</kbd> alçal" : "<kbd>Shift</kbd> burun yukarı · <kbd>Boşluk</kbd> aşağı";
       else if (Math.abs(pv.speed) < 4) pr = "<kbd>F</kbd> İn";
       if (place && !S.race) pr = (pr ? pr + " &nbsp; " : "") + "<kbd>E</kbd> " + esc(place.name);
       var pe = $("#wPrompt"); if (pe.innerHTML !== pr) pe.innerHTML = pr; pe.classList.toggle("show", !!pr);
@@ -249,6 +270,7 @@
       else if (place.type === "kiralama") h += rentalPanel();
       else if (place.type === "race") h += racePanel(W.races.find(function (r) { return r.id === place.race; }));
       else if (place.type === "career") h += careerPanel(place);
+      else if (place.type === "craft") h += craftPanel(place);
       if (place.type === "chop") h += chopPanel();
       if (place.id === "boya" && S.wanted.stars > 0) { var pvs = Wd.playerVehicle(S); h += pvs ? '<div class="witem hl"><div><b>🎨 Hızlı boya · izini kaybettir</b><span class="muted small">Aracı başka renge boyarlar, polis seni tanımaz. ' + S.wanted.stars + ' yıldız</span></div><button class="btn sm" data-wact="spray"' + (state().balance < 500 * S.wanted.stars ? " disabled" : "") + '>' + fmt(500 * S.wanted.stars) + '</button></div>' : '<p class="small bad">Aranıyorsun: izini kaybettirmek için bir araçla gel.</p>'; }
       if (place.id === "tuning" || place.id === "boya") h += '<div class="row"><button class="btn" data-wact="customs">🎨 Modifiye atölyesine gir</button></div><p class="muted small">Görünüş ve performans: boya, jant, body kit, neon, cam filmi, yükseklik, motor parçaları.</p>';
@@ -292,6 +314,12 @@
       h += board.length ? '<div class="grid wjobs">' + board.map(api.jobCard).join("") + '</div>' : '<p class="muted">Bugün bu meslekte iş kalmadı. Yarın yeni işler gelir.</p>';
       if (S.mission) h = '<p class="small bad">Açık görevin var: ' + esc(S.mission.session ? S.mission.session.job.title : "") + '</p>' + h;
       return h;
+    }
+    function craftPanel(place) {
+      var st = state(), C = Wd.Craft;
+      return '<div class="wlist">' + place.fleet.map(function (id) { var t = C.TYPES[id], p = C.params(id);
+        return '<div class="witem"><div><b>' + t.icon + ' ' + esc(t.brand + " " + t.model) + '</b><span class="muted small">' + esc(t.desc) + ' · azami ' + Math.round(t.topSpeed * 3.6) + ' km/s</span></div><button class="btn sm" data-wact="rent-craft" data-id="' + id + '"' + (st.balance < t.rent ? " disabled" : "") + '>' + fmt(t.rent) + '</button></div>'; }).join("") +
+        '</div><p class="muted small">Kiralık araç hemen hazır, doğrudan binersin. İskelede/apronda park hâlindekileri <b>F</b> ile çalabilirsin ama polis peşine düşer. Helikopter: Shift yüksel · Boşluk alçal. Uçak: pistte hızlan, Shift ile kalk.</p>';
     }
     function repairCost(inst) { return Math.round(((100 - inst.condition.body) * 70 + (100 - inst.condition.paint) * 45) / 10) * 10; }
     function repairOffer() {
@@ -451,6 +479,12 @@
       var a = b.dataset.wact, st = state(), pv = Wd.playerVehicle(S);
       switch (a) {
         case "close": closePanel(); break;
+        case "rent-craft": {
+          var t1 = Wd.Craft.TYPES[b.dataset.id]; if (!t1 || st.balance < t1.rent || !panelPlace) break;
+          if (pv) { if (!Wd.exitVehicle(W, S)) break; }
+          var rv = Wd.rentCraft(W, S, panelPlace.id, b.dataset.id); if (!rv) break;
+          st.balance -= t1.rent; closePanel(); Wd.enterVehicle(S, rv); view.camInit = false; api.save(); break;
+        }
         case "manager": managerPanel(); break;
         case "work-board": if (workPlace()) setPanel('<h2>📋 İş panosu · ' + esc(workPlace().employer || workPlace().name) + '</h2>' + careerPanel(workPlace())); break;
         case "iv-start": { var ivr = E.interviewStart(st, workPlace().career); if (!ivr.ok) { managerPanel({ text: ivr.reason, bad: true }); break; } ui.iv = { qs: ivr.questions, i: 0, ans: [] }; interviewPanel(); break; }
@@ -617,6 +651,9 @@
       roomGo: function (kind) { var r = view.room, q = r && r.points.find(function (x) { return x.kind === kind || (kind === "rob" && x.rob); }); if (!q) return false; r.player.x = q.x; r.player.z = q.z; return true; },
       rob: function (sec) { var r = view.room; if (!r) return null; view.keys.r = true; for (var i = 0; i < sec * 30; i++) roomFrame({}, 1 / 30); view.keys.r = false; roomFrame({}, 1 / 30); return { wanted: S.wanted.stars, crime: crime(), balance: state().balance }; },
       interactRoom: function () { roomInteract(); return true; },
+      rentCraft: function (place, id) { panelPlace = W.places.find(function (q) { return q.id === place; }); openPlace(panelPlace); var b = document.querySelector('#wPanel [data-wact="rent-craft"][data-id="' + id + '"]'); if (b) b.click(); var v = Wd.playerVehicle(S); return v ? { kind: v.p.kind, craft: v.p.craft, x: v.x, z: v.z, y: v.y } : null; },
+      craft: function () { var v = Wd.playerVehicle(S); return v ? { kind: v.p.kind, x: v.x, z: v.z, y: v.y || 0, speed: v.speed, wrecked: !!v.wrecked, damage: v.damage } : null; },
+      police: function () { return Wd.policeUnits(S).map(function (u) { return { type: u.ai.type, x: u.x, z: u.z, y: u.y || 0 }; }); },
       exitRoom: function () { exitRoom(); return { x: S.player.x, z: S.player.z, interior: S.player.interior }; },
       inv: function () { return inv(); }, bank: function () { return bank(); }, crime: function () { return crime(); },
       carjack: function () { var pl = S.player, tv = S.vehicles.find(function (v) { return v.ai && v.ai.type === "traffic"; }); if (!tv) return false; tv.speed = 0; tv.vx = tv.vz = 0; pl.x = tv.x + 2; pl.z = tv.z; var evs = Wd.stepSession(W, S, { useCar: true }, 1 / 60, pool); evs.forEach(handleEvent); var pv = Wd.playerVehicle(S); return pv ? { stolen: !!pv.stolen, model: pv.model.id } : null; },

@@ -4,14 +4,16 @@
    teslimat ve çekici görevleri, GPS rota bulma. Görselleştirme js/world3d.js içindedir.
    Birimler metre ve saniye; x doğu, z güney (kuzey −z). */
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./race.js"));
-  else root.VVWorld = factory(root.VVRace);
-})(typeof self !== "undefined" ? self : this, function (R) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./race.js"), require("./craft.js"));
+  else root.VVWorld = factory(root.VVRace, root.VVCraft);
+})(typeof self !== "undefined" ? self : this, function (R, C) {
   "use strict";
 
-  var HALF = 800, RING = 560, RC = 110, SEA_X = 600;
+  var HALF = 1400, RING = 560, RC = 110, SEA_X = 600;
+  // Kara (ana şehir yarımadası), Martı Adası ve köprü; geri kalan her yer deniz
+  var LAND = { x0: -820, x1: 600, z0: -820, z1: 820 }, ISLAND = { x0: 900, x1: 1240, z0: -460, z1: 160 }, BRIDGE = { x0: 600, x1: 900, z: -140, hw: 9 };
   var GRID = [-280, -140, 0, 140, 280];
-  var SPEED = { highway: 25, avenue: 14, street: 12.5, industrial: 11, villa: 10, port: 9, runway: 0, access: 7 };
+  var SPEED = { highway: 25, avenue: 14, street: 12.5, industrial: 11, villa: 10, port: 9, runway: 0, access: 7, bridge: 22, island: 13 };
   var SURF = { road: { grip: 1, top: 1 }, pave: { grip: 0.95, top: 0.9 }, grass: { grip: 0.72, top: 0.62 }, sand: { grip: 0.6, top: 0.5 } };
 
   function rng(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -52,7 +54,9 @@
   // ---------- Şehir üretimi ----------
   function buildCity(seed) {
     var r = rng(seed || 20261114);
-    var W = { half: HALF, ring: RING, seaX: SEA_X, grid: GRID, nodes: [], nodeMap: {}, edges: [], roads: [], blocks: [], buildings: [], props: [], colliders: [], places: [], races: [], cams: [], loops: [], areas: [], port: { x0: 600, x1: 790, z0: 160, z1: 420 } };
+    var W = { half: HALF, ring: RING, seaX: SEA_X, grid: GRID, nodes: [], nodeMap: {}, edges: [], roads: [], blocks: [], buildings: [], props: [], colliders: [], places: [], races: [], cams: [], loops: [], areas: [], port: { x0: 600, x1: 790, z0: 160, z1: 420 }, land: LAND, island: ISLAND, bridge: BRIDGE, craftSpots: [] };
+    W.isWater = function (x, z) { return isWaterAt(W, x, z); };
+    W.groundAt = function (x, z) { return groundAt(W, x, z); };
     function node(x, z) { x = Math.round(x); z = Math.round(z); var k = x + "," + z, n = W.nodeMap[k]; if (!n) { n = { id: W.nodes.length, x: x, z: z, edges: [] }; W.nodeMap[k] = n; W.nodes.push(n); } return n; }
     function road(pts, w, kind, name, opts) {
       opts = opts || {};
@@ -70,7 +74,7 @@
     // Çevre otoyolu (saat yönünde), bağlantı noktaları köşe olarak eklenir
     var ring = [[-C, -RING], [-280, -RING], [0, -RING], [280, -RING], [C, -RING]]
       .concat(arc(C, -C, RC, -90 * D, 0, 6).slice(1))
-      .concat([[RING, -280], [RING, 0], [RING, 280], [RING, C]].slice(0))
+      .concat([[RING, -280], [RING, -140], [RING, 0], [RING, 280], [RING, C]].slice(0))
       .concat(arc(C, C, RC, 0, 90 * D, 6).slice(1))
       .concat([[280, RING], [0, RING], [-280, RING], [-C, RING]])
       .concat(arc(-C, C, RC, 90 * D, 180 * D, 6).slice(1))
@@ -105,6 +109,10 @@
     road([[-420, 0], [-420, -80]], 12, "access", "Pist Girişi");
     road([[280, -280], [280, -430]], 12, "street", "Havaalanı Yolu");
     road([[40, -430], [280, -430], [480, -430]], 28, "runway", "Eski Havaalanı Pisti", { traffic: false });
+    // Martı Köprüsü ve ada yolları
+    road([[RING, -140], [600, -140], [750, -140], [900, -140], [930, -140]], 16, "bridge", "Martı Köprüsü");
+    road([[930, -140], [930, -430], [1210, -430], [1210, 130], [930, 130], [930, -140]], 12, "island", "Ada Çevre Yolu");
+    road([[930, -140], [1070, -140], [1210, -140]], 12, "island", "Fener Yolu");
 
     // Kenar ızgarası (yol sorguları)
     W.edgeGrid = new Grid(50);
@@ -116,7 +124,7 @@
       for (var i = 0; i < near.length; i++) { var e = near[i], a = W.nodes[e.a], b = W.nodes[e.b]; if (segRectDist(a.x, a.z, b.x, b.z, x, z, hx, hz) < e.w / 2 + margin) return false; }
       return true;
     }
-    W.reserved = [];
+    W.reserved = [{ x: 150, z: -395, hx: 70, hz: 15 }]; // havaalanı apronu
     function free(x, z, hx, hz, margin) {
       for (var q = 0; q < W.reserved.length; q++) { var rv = W.reserved[q]; if (Math.abs(rv.x - x) < rv.hx + hx + margin && Math.abs(rv.z - z) < rv.hz + hz + margin) return false; }
       var near = W.colGrid.query(x, z, Math.max(hx, hz) + margin + 30);
@@ -126,9 +134,10 @@
     function collider(x, z, hx, hz, kind, extra) { var c = Object.assign({ id: W.colliders.length, x: x, z: z, hx: hx, hz: hz, kind: kind }, extra || {}); W.colliders.push(c); W.colGrid.add(x - hx, z - hz, x + hx, z + hz, c); return c; }
     function building(x, z, w, d, h, kind, district, extra) {
       var b = Object.assign({ id: W.buildings.length, x: x, z: z, w: w, d: d, h: h, kind: kind, district: district, tint: r() }, extra || {});
-      W.buildings.push(b); b.col = collider(x, z, w / 2, d / 2, "building"); return b;
+      W.buildings.push(b); b.col = collider(x, z, w / 2, d / 2, "building", { h: h }); return b;
     }
-    function inSea(x, z) { return x > SEA_X - 2 && !(x < W.port.x1 && z > W.port.z0 && z < W.port.z1); }
+    function inSea(x, z) { return isWaterAt(W, x, z) || isWaterAt(W, x + 3, z) || isWaterAt(W, x - 3, z) || isWaterAt(W, x, z + 3) || isWaterAt(W, x, z - 3); }
+
 
     // ---- Bloklar ----
     function hw(g) { return g === 0 ? 8 : 7; }
@@ -215,7 +224,7 @@
       while (placed < n && tries < n * 40) {
         tries++;
         var w = lerp(wr[0], wr[1], r()), d = lerp(dr[0], dr[1], r()), x = lerp(x0, x1, r()), z = lerp(z0, z1, r());
-        if (inSea(x + w / 2, z) || !free(x, z, w / 2, d / 2, 4) || !roadClear(x, z, w / 2, d / 2, margin)) continue;
+        if (inSea(x + w / 2, z + d / 2) || inSea(x - w / 2, z - d / 2) || inSea(x + w / 2, z - d / 2) || inSea(x - w / 2, z + d / 2) || !free(x, z, w / 2, d / 2, 4) || !roadClear(x, z, w / 2, d / 2, margin)) continue;
         if (Math.abs(x) > RING - 15 || Math.abs(z) > RING - 15) { if (Math.abs(x) < RING + 20 && Math.abs(z) < RING + 20) continue; }
         building(x, z, w, d, lerp(hr[0], hr[1], r()), kind, district); placed++;
       }
@@ -225,6 +234,9 @@
     fillArea(300, 545, 300, 545, 12, [24, 44], [18, 32], [8, 13], "warehouse", "liman", 6);
     fillArea(-545, -300, 300, 545, 12, [24, 44], [18, 32], [8, 13], "warehouse", "sanayi", 6);
     fillArea(30, 545, -545, -300, 6, [20, 30], [16, 22], [6, 10], "hangar", "havaalani", 8);
+    fillArea(950, 1195, -415, 115, 16, [16, 30], [14, 26], [9, 26], "hotel", "ada", 7);
+    fillArea(950, 1195, -415, 115, 10, [10, 15], [9, 13], [6, 9], "villa", "ada", 7);
+    W.props.push({ type: "lighthouse", x: 1225, z: -445 }); collider(1225, -445, 3, 3, "lighthouse");
     // Villalar: tepe ve çam yolları çevresi
     var villaRoads = W.roads.filter(function (rd) { return rd.kind === "villa"; });
     var vplaced = 0, vtries = 0;
@@ -247,24 +259,32 @@
     }
     [[775, 220], [775, 300], [775, 380]].forEach(function (q) { W.props.push({ type: "crane", x: q[0], z: q[1] }); [[-6, -6], [6, -6], [-6, 6], [6, 6]].forEach(function (o) { collider(q[0] + o[0], q[1] + o[1], 0.6, 0.6, "crane"); }); });
     // Deniz duvarı ve dünya sınırı
-    collider(SEA_X + 1, -480, 1, 320, "seawall"); collider(SEA_X + 1, 610, 1, 190, "seawall");
+    // kıyı duvarları (karadaki araçlar denize giremez; tekneler kıyıda durur) — köprü ve liman ağzı açık
+    function wallX(x, za, zb) { if (zb > za) collider(x, (za + zb) / 2, 1, (zb - za) / 2, "seawall"); }
+    function wallZ(z, xa, xb) { if (xb > xa) collider((xa + xb) / 2, z, (xb - xa) / 2, 1, "seawall"); }
+    wallX(LAND.x1 + 1, LAND.z0, BRIDGE.z - BRIDGE.hw); wallX(LAND.x1 + 1, BRIDGE.z + BRIDGE.hw, W.port.z0); wallX(LAND.x1 + 1, W.port.z1, LAND.z1);
+    wallX(LAND.x0 - 1, LAND.z0, LAND.z1); wallZ(LAND.z0 - 1, LAND.x0, LAND.x1); wallZ(LAND.z1 + 1, LAND.x0, LAND.x1);
+    wallX(ISLAND.x0 - 1, ISLAND.z0, BRIDGE.z - BRIDGE.hw); wallX(ISLAND.x0 - 1, BRIDGE.z + BRIDGE.hw, ISLAND.z1); wallX(ISLAND.x1 + 1, ISLAND.z0, ISLAND.z1);
+    wallZ(ISLAND.z0 - 1, ISLAND.x0, ISLAND.x1); wallZ(ISLAND.z1 + 1, ISLAND.x0, ISLAND.x1);
+    collider((BRIDGE.x0 + BRIDGE.x1) / 2, BRIDGE.z - BRIDGE.hw - 0.5, (BRIDGE.x1 - BRIDGE.x0) / 2, 0.5, "rail", { deck: true });
+    collider((BRIDGE.x0 + BRIDGE.x1) / 2, BRIDGE.z + BRIDGE.hw + 0.5, (BRIDGE.x1 - BRIDGE.x0) / 2, 0.5, "rail", { deck: true });
     collider(695, W.port.z0 - 1, 95, 1, "seawall"); collider(695, W.port.z1 + 1, 95, 1, "seawall"); collider(W.port.x1 + 1, 290, 1, 130, "seawall");
-    collider(0, -HALF - 5, HALF, 5, "bound"); collider(0, HALF + 5, HALF, 5, "bound"); collider(-HALF - 5, 0, 5, HALF, "bound");
+    collider(0, -HALF - 5, HALF, 5, "bound"); collider(0, HALF + 5, HALF, 5, "bound"); collider(-HALF - 5, 0, 5, HALF, "bound"); collider(HALF + 5, 0, 5, HALF, "bound");
     // Orman bandı (çevre otoyolu dışı) ve kumsal
     var trees = 0, tt2 = 0;
-    while (trees < 460 && tt2 < 6000) {
+    while (trees < 560 && tt2 < 12000) {
       tt2++;
-      var fx = lerp(-HALF + 10, HALF - 10, r()), fz = lerp(-HALF + 10, HALF - 10, r());
-      var outside = Math.abs(fx) > RING + 22 || Math.abs(fz) > RING + 22;
+      var onIsl = r() < 0.12, fx = onIsl ? lerp(ISLAND.x0, ISLAND.x1, r()) : lerp(LAND.x0, LAND.x1, r()), fz = onIsl ? lerp(ISLAND.z0, ISLAND.z1, r()) : lerp(LAND.z0, LAND.z1, r());
+      if (inSea(fx, fz) || isWaterAt(W, fx + 26, fz) || isWaterAt(W, fx - 26, fz) || isWaterAt(W, fx, fz + 26) || isWaterAt(W, fx, fz - 26)) continue; // kumsal boş kalsın
+      var outside = Math.abs(fx) > RING + 22 || Math.abs(fz) > RING + 22 || onIsl;
       var villaZone = fx < -150 && fz < -290 && fx > -RING + 20 && fz > -RING + 20;
       if (!(outside || (villaZone && r() < 0.5))) continue;
-      if (fx > SEA_X - 30) continue;
       if (!roadClear(fx, fz, 0.5, 0.5, 4) || !free(fx, fz, 0.5, 0.5, 2)) continue;
       W.props.push({ type: outside && fz < 0 ? "pine" : "tree", x: fx, z: fz, s: 0.8 + r() * 0.8 }); collider(fx, fz, 0.45, 0.45, "tree"); trees++;
     }
     // Sokak lambaları (kırılabilir) ve hız kameraları
     W.edges.forEach(function (e) {
-      if (e.kind === "runway" || e.kind === "port") return;
+      if (e.kind === "runway" || e.kind === "port" || e.kind === "bridge") return;
       var a = W.nodes[e.a], b = W.nodes[e.b], dx3 = (b.x - a.x) / e.len, dz3 = (b.z - a.z) / e.len, step = e.kind === "highway" ? 48 : 36;
       for (var s = 18; s < e.len - 12; s += step) {
         var side2 = (Math.floor(s / step) % 2) ? 1 : -1, off2 = e.w / 2 + 1.6;
@@ -281,7 +301,9 @@
       { id: "merkez", name: "Merkez", x0: -280, x1: 280, z0: -280, z1: 280 }, { id: "sanayi", name: "Sanayi", x0: -RING, x1: 280, z0: 280, z1: RING },
       { id: "liman", name: "Liman", x0: 280, x1: 800, z0: 150, z1: RING }, { id: "sahil", name: "Sahil", x0: 280, x1: 800, z0: -280, z1: 150 },
       { id: "tepe", name: "Tepe Villaları", x0: -RING, x1: 0, z0: -RING, z1: -280 }, { id: "havaalani", name: "Eski Havaalanı", x0: 0, x1: RING, z0: -RING, z1: -280 },
-      { id: "bati", name: "Batı Yakası", x0: -RING, x1: -280, z0: -280, z1: 280 }
+      { id: "bati", name: "Batı Yakası", x0: -RING, x1: -280, z0: -280, z1: 280 },
+      { id: "kopru", name: "Martı Köprüsü", x0: 600, x1: 900, z0: -150, z1: -130 }, { id: "ada", name: "Martı Adası", x0: ISLAND.x0, x1: ISLAND.x1, z0: ISLAND.z0, z1: ISLAND.z1 },
+      { id: "kirsal", name: "Kır", x0: LAND.x0, x1: LAND.x1, z0: LAND.z0, z1: LAND.z1 }, { id: "deniz", name: "Açık Deniz", x0: -HALF, x1: HALF, z0: -HALF, z1: HALF }
     ];
 
     // ---- Girilebilir binalar: market, kafe, giyim, banka (merkezdeki binaların sokağa bakan cephesinde kapı) ----
@@ -302,6 +324,12 @@
       bd.door = { face: fc, x: dx, z: dz, color: D2[3], name: D2[1], icon: D2[2] };
     }
     // Hurdacı: çalıntı araç alıcısı (limanda, konteynerlerin arkasında)
+    // Marina, havacılık, ada: kiralık deniz/hava araçları; park hâlindekiler çalınabilir
+    W.places.push({ id: "marina", type: "craft", fleet: ["jetski", "surat", "yat"], name: "Vault Marina", icon: "⚓", color: "#1d8fd8", x: 588, z: -60, radius: 5, desc: "Jetski, sürat teknesi ve yat kirala. Denize açıl!", spawns: { boat: { x: 611, z: -60, h: 0 } } });
+    W.places.push({ id: "havacilik", type: "craft", fleet: ["heli", "ucak", "jet"], name: "Vault Havacılık", icon: "🛩️", color: "#7a8a9a", x: 245, z: -398, radius: 5, desc: "Helikopter, pervaneli uçak ve jet kirala. Pistten kalk.", spawns: { heli: { x: 205, z: -395, h: Math.PI }, plane: { x: 50, z: -430, h: 0 } } });
+    W.places.push({ id: "ada_marina", type: "craft", fleet: ["jetski", "surat", "yat", "heli"], name: "Fener Koyu Marina", icon: "⚓", color: "#2bb5a0", x: 1228, z: -300, radius: 5, desc: "Adanın doğusunda marina ve helipad.", spawns: { boat: { x: 1251, z: -300, h: 0 }, heli: { x: 1185, z: -390, h: Math.PI / 2 } } });
+    W.craftSpots = [{ type: "jetski", x: 607, z: -32, h: 0.3 }, { type: "surat", x: 612, z: -100, h: -0.2 }, { type: "jetski", x: 1252, z: -250, h: 0 }, { type: "yat", x: 1275, z: 40, h: 1.2 },
+                    { type: "heli", x: 120, z: -395, h: 0 }, { type: "ucak", x: 75, z: -395, h: 0 }, { type: "heli", x: 1150, z: -400, h: Math.PI / 2 }];
     W.places.push({ id: "hurdaci", type: "chop", name: "Hurdacı Rıza", icon: "🔩", color: "#5b6670", x: 655, z: 400, radius: 7, desc: "Sorgusuz araç alır. Çalıntı aracı getir, nakit al." });
 
     // ---- Sokak yarışları ----
@@ -329,8 +357,20 @@
     for (var i = 0; i < near.length; i++) { var e = near[i], a = W.nodes[e.a], b = W.nodes[e.b]; if (segDist(x, z, a.x, a.z, b.x, b.z).d < e.w / 2 + 0.6) return "road"; }
     var p = W.port; if (x > p.x0 - 2 && x < p.x1 && z > p.z0 && z < p.z1) return "pave";
     for (var k = 0; k < W.blocks.length; k++) { var bl = W.blocks[k]; if (x > bl.x0 && x < bl.x1 && z > bl.z0 && z < bl.z1) return bl.park ? "grass" : "pave"; }
-    if (x > SEA_X - 28) return "sand";
+    if (isWaterAt(W, x + 26, z) || isWaterAt(W, x - 26, z) || isWaterAt(W, x, z + 26) || isWaterAt(W, x, z - 26)) return "sand";
     return "grass";
+  }
+  function isWaterAt(W, x, z) {
+    if (x >= LAND.x0 && x <= LAND.x1 && z >= LAND.z0 && z <= LAND.z1) return false;
+    var p = W.port; if (x > p.x0 - 2 && x < p.x1 && z > p.z0 && z < p.z1) return false;
+    if (x >= ISLAND.x0 && x <= ISLAND.x1 && z >= ISLAND.z0 && z <= ISLAND.z1) return false;
+    if (x >= BRIDGE.x0 - 2 && x <= BRIDGE.x1 + 2 && Math.abs(z - BRIDGE.z) <= BRIDGE.hw) return false;
+    return true;
+  }
+  function groundAt(W, x, z) { // çatı yüksekliği (helikopter iner) ya da 0
+    var near = W.colGrid.query(x, z, 2);
+    for (var i = 0; i < near.length; i++) { var c = near[i]; if (c.kind === "building" && c.h && Math.abs(x - c.x) < c.hx && Math.abs(z - c.z) < c.hz) return c.h; }
+    return 0;
   }
   // Işık evresi: 24 sn döngü — doğu-batı yeşil 10 sn, sarı 2, kuzey-güney yeşil 10, sarı 2
   function signalState(node, t) {
@@ -409,11 +449,17 @@
 
   // ---------- Araç ----------
   function makeVehicle(id, p, x, z, heading, extra) {
-    var v = { id: id, p: Object.assign({}, p), baseP: Object.assign({}, p), x: x, z: z, y: 0, heading: heading, speed: 0, vx: 0, vz: 0, slip: 0, yaw: 0, steer: 0, throttle: 0, brake: 0, handbrake: false,
+    var v = { id: id, p: Object.assign({}, p), baseP: Object.assign({}, p), x: x, z: z, y: 0, vy: 0, pitch: 0, roll: 0, heading: heading, speed: 0, vx: 0, vz: 0, slip: 0, yaw: 0, steer: 0, throttle: 0, brake: 0, handbrake: false,
       nitro: p.nitroMax, nitroOn: false, damage: 0, damageFront: 0, damageRear: 0, crashes: 0, touch: {}, lastCrash: -9, hbTime: 0, offTime: 0, ai: null, driven: false, enterable: false, rpm: 0, gear: 1 };
     return Object.assign(v, extra || {});
   }
   function stepVehicle(W, c, input, dt, ctx) {
+    if (c.p.kind && c.p.kind !== "car") {
+      C.step(W, c, input, dt, ctx);
+      if (C.isBoat(c)) collideStatic(W, c, ctx);
+      else if (!c.wrecked && (c.y || 0) < 0.6 && groundAt(W, c.x, c.z) < 0.5) collideStatic(W, c, ctx);
+      return;
+    }
     var p = c.p, sk = surfaceAt(W, c.x, c.z), surf = SURF[sk]; c.surface = sk;
     var g = surf.grip * p.grip, dmg = (c.damage || 0) / 100;
     if (input) {
@@ -460,6 +506,8 @@
     var near = W.colGrid.query(c.x, c.z, Math.max(6, c.p.length));
     for (var i = 0; i < near.length; i++) {
       var col = near[i]; if (col.broken) continue;
+      if (col.deck && c.p.kind === "boat") continue; // köprü altından geçer
+      if (c.p.kind === "boat" && col.kind !== "seawall" && col.kind !== "bound" && col.kind !== "lighthouse") continue;
       var s = staticBody(col), hit = R.obbHit(c, s); if (!hit) continue;
       if (col.breakable) {
         var vn = Math.abs(c.vx * hit.nx + c.vz * hit.nz);
@@ -483,6 +531,7 @@
   function collideVehicles(list, ctx) {
     for (var i = 0; i < list.length; i++) for (var j = i + 1; j < list.length; j++) {
       var a = list[i], b = list[j]; if (a.ghost || b.ghost || a.towedBy || b.towedBy || (a.remote && b.remote)) continue;
+      if ((a.p.kind === "boat") !== (b.p.kind === "boat") || Math.abs((a.y || 0) - (b.y || 0)) > 2.5 || a.wrecked || b.wrecked) continue;
       if (Math.abs(a.x - b.x) > 12 || Math.abs(a.z - b.z) > 12) continue;
       var hit = R.obbHit(a, b); if (hit) R.resolvePair(ctx, a, b, hit);
     }
@@ -646,7 +695,7 @@
   function moveFoot(W, S, input, dt) {
     var pl = S.player, sp = (input.run ? 7.2 : 4.2) * (pl.boostT > 0 ? 1.35 : 1), f = input.fwd || 0, s = input.side || 0, l = hypot(f, s);
     if (l > 1) { f /= l; s /= l; }
-    var cy = Math.cos(pl.yaw), sy = Math.sin(pl.yaw), tvx = (cy * f - sy * s) * sp, tvz = (sy * f + cy * s) * sp;
+    var ox0 = pl.x, oz0 = pl.z, cy = Math.cos(pl.yaw), sy = Math.sin(pl.yaw), tvx = (cy * f - sy * s) * sp, tvz = (sy * f + cy * s) * sp;
     pl.vx = lerp(pl.vx, tvx, 1 - Math.pow(0.001, dt * 2)); pl.vz = lerp(pl.vz, tvz, 1 - Math.pow(0.001, dt * 2));
     pl.x += pl.vx * dt; pl.z += pl.vz * dt;
     var rad = 0.35, near = W.colGrid.query(pl.x, pl.z, 4);
@@ -667,7 +716,7 @@
     });
     if (S.hitT) { S.hitT -= dt; if (S.hitT < 0) S.hitT = 0; }
     pl.x = clamp(pl.x, -HALF + 2, HALF - 2); pl.z = clamp(pl.z, -HALF + 2, HALF - 2);
-    if (pl.x > SEA_X && !(pl.x < W.port.x1 && pl.z > W.port.z0 && pl.z < W.port.z1)) pl.x = SEA_X;
+    if (isWaterAt(W, pl.x, pl.z)) { if (isWaterAt(W, ox0, oz0)) { var sp0 = W.places.find(function (q) { return q.type === "garaj"; }); if (sp0) { pl.x = sp0.x; pl.z = sp0.z; } } else { pl.x = ox0; pl.z = oz0; } pl.vx = pl.vz = 0; }
   }
   // Araç hırsızlığı: yavaş/duran trafik aracının sürücüsünü indirip aracı al
   function nearestCarjack(S, x, z) {
@@ -692,10 +741,31 @@
     W.places.forEach(function (p) { var d = hypot(p.x - x, p.z - z); if (d < (p.radius || 4.5) + (extra || 0) && d < bd) { bd = d; best = p; } });
     return best;
   }
-  function enterVehicle(S, v) { var pl = S.player; pl.mode = "car"; pl.vehicle = v; v.driven = true; v.handbrake = false; S.ctx.events.push({ t: S.t, type: "enter", car: v.id }); }
+  function enterVehicle(S, v) {
+    var pl = S.player; pl.mode = "car"; pl.vehicle = v; v.driven = true; v.handbrake = false; S.ctx.events.push({ t: S.t, type: "enter", car: v.id });
+    if (v.parkedCraft && !v.rented) { v.parkedCraft = false; v.stolen = true; S.ctx.events.push({ t: S.t, type: "craftTheft", car: v.id }); addHeat(S, C.isAir(v) ? 6 : 4, v.x, v.z); }
+  }
+  function spawnCraft(W, S) {
+    (W.craftSpots || []).forEach(function (sp) { var v = addVehicle(S, C.params(sp.type), sp.x, sp.z, sp.h, { model: C.model(sp.type), enterable: true, parkedCraft: true, driven: false }); v.y = C.isAir(v) ? groundAt(W, sp.x, sp.z) : 0; });
+  }
+  function rentCraft(W, S, placeId, type) {
+    var pl = W.places.find(function (q) { return q.id === placeId; }), prm = C.params(type); if (!pl || !prm) return null;
+    var sp = pl.spawns && (pl.spawns[prm.kind] || (prm.kind === "plane" ? null : pl.spawns.heli)); if (!sp) return null;
+    S.vehicles.filter(function (o) { return o.rented && o !== S.player.vehicle; }).forEach(function (o) { removeVehicle(S, o); });
+    S.vehicles.filter(function (o) { return o !== S.player.vehicle && Math.hypot(o.x - sp.x, o.z - sp.z) < o.p.length / 2 + prm.length / 2 + 1; }).forEach(function (o) { if (!o.own) removeVehicle(S, o); });
+    var v = addVehicle(S, prm, sp.x, sp.z, sp.h, { model: C.model(type), enterable: true, rented: true, driven: false }); v.y = C.isAir(v) ? groundAt(W, sp.x, sp.z) : 0; return v;
+  }
   function exitVehicle(W, S) {
     var pl = S.player, v = pl.vehicle; if (!v || Math.abs(v.speed) > 4) return false;
     var sx = -Math.sin(v.heading), sz = Math.cos(v.heading), off = v.p.widthM / 2 + 0.9;
+    if (C.isAir(v) && !v.wrecked && ((v.y || 0) > groundAt(W, v.x, v.z) + 1 || groundAt(W, v.x, v.z) > 0.5)) { S.ctx.events.push({ t: S.t, type: "exitBlocked", reason: groundAt(W, v.x, v.z) > 0.5 ? "Çatıda inemezsin; yere kon" : "Önce yere in (Boşluk: alçal)" }); return false; }
+    if (v.p.kind === "boat" || (C.isAir(v) && isWaterAt(W, v.x, v.z))) { // kıyı/iskele: karaya en yakın nokta
+      var spot = null, fx0 = Math.cos(v.heading), fz0 = Math.sin(v.heading);
+      for (var rr = off; rr <= v.p.length / 2 + 12 && !spot; rr += 1) [[-sx, -sz], [sx, sz], [fx0, fz0], [-fx0, -fz0]].forEach(function (d) { if (!spot && !isWaterAt(W, v.x + d[0] * rr, v.z + d[1] * rr)) spot = { x: v.x + d[0] * rr + d[0] * 0.6, z: v.z + d[1] * rr + d[1] * 0.6 }; });
+      if (!spot) { S.ctx.events.push({ t: S.t, type: "exitBlocked", reason: "Kıyıya ya da iskeleye yanaş" }); return false; }
+      pl.x = spot.x; pl.z = spot.z; pl.yaw = v.heading; pl.mode = "foot"; pl.vehicle = null; v.driven = false; pl.vx = pl.vz = 0; v.speed = 0; v.vx = v.vz = 0;
+      S.ctx.events.push({ t: S.t, type: "exit", car: v.id }); return true;
+    }
     pl.x = v.x - sx * off; pl.z = v.z - sz * off; pl.yaw = v.heading; pl.mode = "foot"; pl.vehicle = null; v.driven = false; pl.vx = pl.vz = 0;
     var blocked = W.colGrid.query(pl.x, pl.z, 2).some(function (c) { return !c.broken && Math.abs(pl.x - c.x) < c.hx + 0.4 && Math.abs(pl.z - c.z) < c.hz + 0.4; });
     if (blocked) { pl.x = v.x + sx * off; pl.z = v.z + sz * off; }
@@ -703,14 +773,31 @@
   }
 
   // ---------- Aranma seviyesi ve polis ----------
-  function heatToStars(h) { return h >= 16 ? 3 : h >= 8 ? 2 : h >= 3 ? 1 : 0; }
+  function heatToStars(h) { return h >= 32 ? 5 : h >= 24 ? 4 : h >= 16 ? 3 : h >= 8 ? 2 : h >= 3 ? 1 : 0; }
   function addHeat(S, amount, x, z) {
-    var wd = S.wanted; wd.heat = Math.min(30, wd.heat + amount);
+    var wd = S.wanted; wd.heat = Math.min(40, wd.heat + amount);
     var witness = wd.stars > 0 || wd.heat >= 6 || S.vehicles.some(function (v) { return v.police && hypot(v.x - x, v.z - z) < 160; });
-    if (witness) { var ns = heatToStars(wd.heat); if (ns > wd.stars) { wd.stars = ns; wd.coolT = 0; S.ctx.events.push({ t: S.t, type: "wanted", stars: ns }); } }
+    if (witness) { var ns = heatToStars(wd.heat); if (ns > wd.stars) { wd.stars = ns; wd.coolT = 0; wd.seen = true; wd.graceT = Math.max(wd.graceT || 0, 8 + ns * 2); wd.lastX = x; wd.lastZ = z; S.ctx.events.push({ t: S.t, type: "wanted", stars: ns }); } }
   }
+  // Oyuncunun ortamı: kara / deniz / hava
+  function playerInfo(W, S) {
+    var pv = playerVehicle(S), pl = S.player, x = pv ? pv.x : pl.x, z = pv ? pv.z : pl.z, y = pv ? (pv.y || 0) : 0;
+    var medium = !pv ? "land" : pv.p.kind === "boat" ? "water" : C.isAir(pv) && y > groundAt(W, x, z) + 0.6 ? "air" : "land";
+    return { pv: pv, x: x, z: z, y: y, vx: pv ? pv.vx : pl.vx || 0, vz: pv ? pv.vz : pl.vz || 0, medium: medium };
+  }
+  var POLICE_AI = { police: 1, policeHeli: 1, policeBoat: 1, roadblock: 1 };
+  function policeUnits(S) { return S.vehicles.filter(function (v) { return v.police && v.ai && POLICE_AI[v.ai.type]; }); }
+  function waterPointNear(W, S, px, pz, minD, maxD) {
+    for (var i = 0; i < 40; i++) {
+      var a = S.rng() * Math.PI * 2, d = lerp(minD, maxD, S.rng()), x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d;
+      if (Math.abs(x) > HALF - 30 || Math.abs(z) > HALF - 30) continue;
+      if (isWaterAt(W, x, z) && isWaterAt(W, x + 8, z) && isWaterAt(W, x - 8, z) && isWaterAt(W, x, z + 8) && isWaterAt(W, x, z - 8)) return { x: x, z: z, h: Math.atan2(pz - z, px - x) };
+    }
+    return null;
+  }
+  function despawnPolice(S) { S.wanted.graceT = 0; S.vehicles.forEach(function (v) { if (v.ai && POLICE_AI[v.ai.type]) v.ai = { type: "despawn" }; }); }
   function updateWanted(W, S, dt) {
-    var wd = S.wanted, pl = S.player, pv = playerVehicle(S), px = pv ? pv.x : pl.x, pz = pv ? pv.z : pl.z;
+    var wd = S.wanted, P = playerInfo(W, S), pv = P.pv, px = P.x, pz = P.z;
     // suç olayları
     S.ctx.events.forEach(function (ev) {
       if (!pv) return;
@@ -719,39 +806,82 @@
       if (ev.type === "prop" && ev.car === pv.id) addHeat(S, 0.4, px, pz);
     });
     // hız kameraları
-    if (pv) W.cams.forEach(function (c, k) {
+    if (pv && P.medium === "land") W.cams.forEach(function (c, k) {
       if (hypot(c.x - px, c.z - pz) > 16 || (S.camT[k] && S.t - S.camT[k] < 6)) return;
       if (pv.speed > c.limit * 1.2) { S.camT[k] = S.t; var over = Math.round((pv.speed - c.limit) * 3.6); S.ctx.events.push({ t: S.t, type: "speedcam", speed: Math.round(pv.speed * 3.6), limit: Math.round(c.limit * 3.6), fine: 250 + over * 20, road: c.road }); if (pv.speed > c.limit * 1.6) addHeat(S, 3, px, pz); }
     });
-    if (wd.stars === 0) { wd.heat = Math.max(0, wd.heat - dt * 0.12); wd.bustT = 0; S.vehicles.forEach(function (v) { if (v.ai && v.ai.type === "police") { v.ai.type = "despawn"; } }); return; }
-    // kovalayan polis sayısı
-    var chasers = S.vehicles.filter(function (v) { return v.ai && v.ai.type === "police"; });
-    S.vehicles.forEach(function (v) { if (v.ai && v.ai.type === "patrol" && hypot(v.x - px, v.z - pz) < 260 && chasers.length < wd.stars + 1) { v.ai = { type: "police", repath: 0 }; chasers.push(v); } });
-    if (chasers.length < Math.min(4, wd.stars + 1) && S.policeModel && S.t > S.policeNext) {
-      S.policeNext = S.t + 3;
-      var cands = W.nodes.filter(function (n) { var d = hypot(n.x - px, n.z - pz); return d > 140 && d < 260; });
-      if (cands.length) { var n0 = cands[Math.floor(S.rng() * cands.length)]; var pv2 = addVehicle(S, S.policeModel.params, n0.x, n0.z, Math.atan2(pz - n0.z, px - n0.x), { model: S.policeModel.model || S.policeModel, police: true, ai: { type: "police", repath: 0 }, driven: true }); pv2.p.topSpeed = Math.max(pv2.p.topSpeed, (pv ? pv.baseP.topSpeed : 30) * 0.95, 40); pv2.p.accel = Math.max(pv2.p.accel, 11); }
+    if (wd.stars === 0) { wd.heat = Math.max(0, wd.heat - dt * 0.12); wd.bustT = 0; wd.seen = false; wd.searching = false; despawnPolice(S); return; }
+    var units = policeUnits(S), stars = wd.stars;
+    // görülme: polis birimine 3B mesafe (helikopter daha uzağı görür)
+    var seen = false;
+    units.forEach(function (u) { var r = u.ai.type === "policeHeli" ? 200 : u.ai.type === "roadblock" ? 90 : 115, d = Math.sqrt(Math.pow(u.x - px, 2) + Math.pow(u.z - pz, 2) + Math.pow((u.y || 0) - P.y, 2)); if (d < r) seen = true; });
+    if (wd.graceT > 0) { wd.graceT -= dt; seen = true; }
+    wd.seen = seen; wd.searching = !seen;
+    if (seen) { wd.lastX = px; wd.lastZ = pz; wd.coolT = 0; wd.heat = Math.min(40, wd.heat + dt * 0.06); var ns = heatToStars(wd.heat); if (ns > wd.stars) { wd.stars = ns; wd.graceT = Math.max(wd.graceT || 0, 6); S.ctx.events.push({ t: S.t, type: "wanted", stars: ns }); } }
+    else wd.coolT += dt;
+    if (wd.coolT > 8 + stars * 4) { S.ctx.events.push({ t: S.t, type: "escaped", stars: stars }); wd.stars = 0; wd.heat = 0; wd.coolT = 0; wd.seen = false; wd.searching = false; despawnPolice(S); return; }
+    // kara ekipleri
+    var cars = units.filter(function (v) { return v.ai.type === "police"; }), wantCars = [0, 2, 3, 4, 5, 6][stars];
+    S.vehicles.forEach(function (v) { if (v.ai && v.ai.type === "patrol" && hypot(v.x - px, v.z - pz) < 260 && cars.length < wantCars) { v.ai = { type: "police", repath: 0 }; cars.push(v); } });
+    if (cars.length < wantCars && S.policeModel && S.t > S.policeNext) {
+      S.policeNext = S.t + (stars >= 4 ? 2 : 3);
+      var cands = W.nodes.filter(function (n) { var d = hypot(n.x - px, n.z - pz); return d > 140 && d < 280; });
+      if (cands.length) { var n0 = cands[Math.floor(S.rng() * cands.length)]; var pv2 = addVehicle(S, S.policeModel.params, n0.x, n0.z, Math.atan2(pz - n0.z, px - n0.x), { model: S.policeModel.model || S.policeModel, police: true, ai: { type: "police", repath: 0 }, driven: true });
+        var ref = pv && pv.p.kind === "car" ? pv.baseP.topSpeed : 30; pv2.p.topSpeed = Math.max(pv2.p.topSpeed, ref * (stars >= 4 ? 1.06 : 0.95), 40); pv2.p.accel = Math.max(pv2.p.accel, stars >= 4 ? 13 : 11); }
     }
+    // barikat: 3+ yıldızda önüne
+    if (stars >= 3 && pv && P.medium === "land" && pv.speed > 8 && S.t > (S.rbNext || 0) && S.policeModel && !units.some(function (u) { return u.ai.type === "roadblock"; })) {
+      S.rbNext = S.t + 24;
+      var ax = px + Math.cos(pv.heading) * 170, az = pz + Math.sin(pv.heading) * 170, ne = nearestEdge(W, ax, az, 60);
+      if (ne && ne.d < 30 && ne.edge.traffic && hypot(ne.x - px, ne.z - pz) > 120) {
+        var e = ne.edge, A = W.nodes[e.a], B = W.nodes[e.b], dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len, nh = Math.atan2(dx, -dz);
+        [-1, 1].forEach(function (sg) { var off = sg * Math.min(e.w / 4 + 0.4, 4.2); addVehicle(S, S.policeModel.params, ne.x - dz * off, ne.z + dx * off, nh, { model: S.policeModel.model || S.policeModel, police: true, ai: { type: "roadblock", t: 0 }, driven: true }); });
+        S.ctx.events.push({ t: S.t, type: "roadblock", x: ne.x, z: ne.z });
+      }
+    }
+    // helikopter: 3+ yıldız (5'te iki)
+    var helis = units.filter(function (v) { return v.ai.type === "policeHeli"; }).length, wantH = stars >= 5 ? 2 : stars >= 3 ? 1 : 0;
+    if (helis < wantH && S.t > (S.heliNext || 0)) {
+      S.heliNext = S.t + 8; var a0 = S.rng() * Math.PI * 2, hx = px + Math.cos(a0) * 230, hz = pz + Math.sin(a0) * 230;
+      var hv = addVehicle(S, C.params("polisheli"), hx, hz, a0 + Math.PI, { model: C.model("polisheli"), police: true, ai: { type: "policeHeli", ang: S.rng() * 6.28 }, driven: true }); hv.y = 70; hv.rotor = 1;
+      S.ctx.events.push({ t: S.t, type: "policeHeli" });
+    }
+    // deniz: oyuncu sudaysa sahil güvenlik
+    var boats = units.filter(function (v) { return v.ai.type === "policeBoat"; }).length, wantB = P.medium === "water" ? Math.min(3, 1 + Math.floor(stars / 2)) : 0;
+    if (boats < wantB && S.t > (S.boatNext || 0)) { S.boatNext = S.t + 5; var wp = waterPointNear(W, S, px, pz, 140, 240); if (wp) addVehicle(S, C.params("polisbot"), wp.x, wp.z, wp.h, { model: C.model("polisbot"), police: true, ai: { type: "policeBoat" }, driven: true }); }
+    units.forEach(function (u) {
+      if (u.ai.type === "policeBoat" && P.medium !== "water" && hypot(u.x - px, u.z - pz) > 60) u.ai = { type: "despawn" };
+      if (u.ai.type === "roadblock") { u.ai.t += dt; var d = hypot(u.x - px, u.z - pz); if (d < 28 || u.ai.t > 45) u.ai = { type: "police", repath: 0 }; else if (d > 420) u.ai = { type: "despawn" }; }
+    });
+    // yakalanma: aynı ortamdaki en yakın ekip, oyuncu durmuşken
     var nearest = Infinity;
-    chasers.forEach(function (v) { nearest = Math.min(nearest, hypot(v.x - px, v.z - pz)); });
+    units.forEach(function (v) { var ok = P.medium === "water" ? v.ai.type === "policeBoat" : P.medium === "land" ? (v.ai.type === "police" || v.ai.type === "roadblock") : false; if (ok) nearest = Math.min(nearest, hypot(v.x - px, v.z - pz)); });
     var stopped = pv ? Math.abs(pv.speed) < 2.5 : true;
-    if (nearest < (pv ? 8 : 6) && stopped) wd.bustT += dt; else wd.bustT = Math.max(0, wd.bustT - dt * 0.5);
+    if (nearest < (pv ? (pv.p.kind === "boat" ? 12 : 9) : 6) && stopped) wd.bustT += dt; else wd.bustT = Math.max(0, wd.bustT - dt * 0.5);
     if (wd.bustT > 2.5) {
-      var fine = 300 + wd.stars * 450;
-      S.ctx.events.push({ t: S.t, type: "busted", fine: fine, stars: wd.stars });
-      wd.stars = 0; wd.heat = 0; wd.bustT = 0; wd.coolT = 0;
-      S.vehicles.forEach(function (v) { if (v.ai && v.ai.type === "police") v.ai.type = "despawn"; });
-      return;
+      var fine = 300 + stars * 450;
+      S.ctx.events.push({ t: S.t, type: "busted", fine: fine, stars: stars });
+      wd.stars = 0; wd.heat = 0; wd.bustT = 0; wd.coolT = 0; wd.seen = false; wd.searching = false; despawnPolice(S);
     }
-    if (nearest > 200) wd.coolT += dt; else wd.coolT = 0;
-    if (wd.coolT > 10 + wd.stars * 4) { S.ctx.events.push({ t: S.t, type: "escaped", stars: wd.stars }); wd.stars = 0; wd.heat = 0; wd.coolT = 0; S.vehicles.forEach(function (v) { if (v.ai && v.ai.type === "police") v.ai.type = "despawn"; }); }
+  }
+  function policeTarget(W, S) {
+    var wd = S.wanted, P = playerInfo(W, S);
+    if (wd.seen || wd.lastX === undefined) return { x: P.x + P.vx * 0.6, z: P.z + P.vz * 0.6, seen: true, P: P };
+    return { x: wd.lastX, z: wd.lastZ, seen: false, P: P };
   }
   function policeInput(W, S, c) {
-    var pl = S.player, pv = playerVehicle(S), tx = pv ? pv.x + pv.vx * 0.6 : pl.x, tz = pv ? pv.z + pv.vz * 0.6 : pl.z, d = hypot(tx - c.x, tz - c.z), ai = c.ai;
-    if (d > 60) {
+    var T0 = policeTarget(W, S), pv = T0.P.pv, ai = c.ai, tx = T0.x, tz = T0.z;
+    if (!T0.seen) { // arama: son görüldüğü yerin çevresinde dolaş
+      if (!ai.sx || hypot(ai.sx - c.x, ai.sz - c.z) < 18 || ai.sLast !== tx) { ai.sLast = tx; var a = S.rng() * 6.28, r0 = 30 + S.rng() * 90; ai.sx = tx + Math.cos(a) * r0; ai.sz = tz + Math.sin(a) * r0; ai.path = null; }
+      tx = ai.sx; tz = ai.sz;
+    }
+    var d = hypot(tx - c.x, tz - c.z), landTarget = T0.P.medium === "land";
+    if (d > 60 || !landTarget || !T0.seen) {
       ai.repath -= 1 / 60;
       if (ai.repath <= 0 || !ai.path) { var rt = route(W, c.x, c.z, tx, tz); ai.path = resample(rt.pts, 2.5, false); ai.pi = 0; ai.repath = 1.5; }
-      return pathInput(c, ai.path, { aggr: 1.0 });
+      var pi = pathInput(c, ai.path, { aggr: 1.0 });
+      if (!landTarget && d < 40) return { brake: 1 };
+      return pi;
     }
     var pu = pursue(c, tx, tz), v = Math.abs(c.speed), want = pv ? Math.max(8, Math.abs(pv.speed) + (d > 15 ? 8 : 0)) : (d > 10 ? 10 : 0);
     var inp = { steer: pu.steer, throttle: v < want ? 1 : 0, brake: v > want + 2 ? 0.6 : 0 };
@@ -760,6 +890,15 @@
     if (ai.reverseT > 0) { ai.reverseT -= 1 / 60; return { throttle: 0, brake: 1, steer: -pu.steer, allowReverse: true }; }
     if (ai.stuck > 1.5) { ai.stuck = 0; ai.reverseT = 1; }
     return inp;
+  }
+  function policeHeliInput(W, S, c, dt) {
+    var T0 = policeTarget(W, S), ai = c.ai; ai.ang = (ai.ang || 0) + dt * (T0.seen ? 0.35 : 0.2);
+    var r0 = T0.seen ? 26 : 70, tx = T0.x + Math.cos(ai.ang) * r0, tz = T0.z + Math.sin(ai.ang) * r0;
+    var ty = Math.max(40, (T0.P.y || 0) + 30, groundAt(W, tx, tz) + 25);
+    return C.heliInput(c, tx, tz, ty, 10);
+  }
+  function policeBoatInput(W, S, c) {
+    var T0 = policeTarget(W, S); return C.boatInput(c, T0.x, T0.z, c.ai);
   }
 
   // ---------- Sokak yarışı ----------
@@ -881,7 +1020,7 @@
     S.t += dt; S.ctx.t = S.t; S.ctx.events = [];
     var pl = S.player, pv = playerVehicle(S);
     if (pl.mode === "foot" && !pl.interior) moveFoot(W, S, input, dt);
-    if (input.useCar && !pl.interior) { if (pv) exitVehicle(W, S); else { var v0 = nearestEnterable(S, pl.x, pl.z, 3.5); if (v0) enterVehicle(S, v0); else { var tv = nearestCarjack(S, pl.x, pl.z); if (tv) carjack(W, S, tv); } } }
+    if (input.useCar && !pl.interior && !(pv && pv.wrecked && (pv.y || 0) > groundAt(W, pv.x, pv.z) + 1)) { if (pv) exitVehicle(W, S); else { var v0 = nearestEnterable(S, pl.x, pl.z, 3.5); if (v0) enterVehicle(S, v0); else { var tv = nearestCarjack(S, pl.x, pl.z); if (tv) carjack(W, S, tv); } } }
     pv = playerVehicle(S);
     var frozen = S.race && S.race.countdown > 0;
     for (var i = 0; i < S.vehicles.length; i++) {
@@ -891,8 +1030,11 @@
       else if (v.ai && v.ai.type === "traffic") inp = trafficInput(W, S, v);
       else if (v.ai && v.ai.type === "patrol") inp = trafficInput(W, S, v);
       else if (v.ai && v.ai.type === "police") inp = policeInput(W, S, v);
+      else if (v.ai && v.ai.type === "policeHeli") inp = policeHeliInput(W, S, v, dt);
+      else if (v.ai && v.ai.type === "policeBoat") inp = policeBoatInput(W, S, v);
+      else if (v.ai && v.ai.type === "roadblock") inp = { brake: 1, handbrake: true };
       else if (v.ai && v.ai.type === "racer") inp = frozen ? { brake: 1 } : pathInput(v, S.race ? S.race.path : { pts: [{ x: v.x, z: v.z, curv: 0 }], step: 2.5, closed: false }, { aggr: v.ai.aggr });
-      else if (v.ai && v.ai.type === "despawn") inp = { brake: 0.5 };
+      else if (v.ai && v.ai.type === "despawn") inp = C.isAir(v) ? { nitro: true, throttle: 1 } : { brake: 0.5 };
       else inp = { brake: 1, handbrake: Math.abs(v.speed) < 3 };
       stepVehicle(W, v, inp, dt, S.ctx);
     }
@@ -904,7 +1046,7 @@
     });
     collideVehicles(S.vehicles, S.ctx);
     // AI'ların kaybolması
-    for (var k = S.vehicles.length - 1; k >= 0; k--) { var q = S.vehicles[k]; if (q.ai && q.ai.type === "despawn") { var pd = hypot(q.x - (pv ? pv.x : pl.x), q.z - (pv ? pv.z : pl.z)); q.ai.t = (q.ai.t || 0) + dt; if (pd > 120 || q.ai.t > 25) S.vehicles.splice(k, 1); } }
+    for (var k = S.vehicles.length - 1; k >= 0; k--) { var q = S.vehicles[k]; if (q.ai && q.ai.type === "despawn") { var pd = hypot(q.x - (pv ? pv.x : pl.x), q.z - (pv ? pv.z : pl.z)); q.ai.t = (q.ai.t || 0) + dt; if (pd > (C.isAir(q) ? 300 : 120) || q.ai.t > 25) S.vehicles.splice(k, 1); } }
     manageTraffic(W, S, pool);
     managePeds(W, S, dt);
     updateWanted(W, S, dt);
@@ -931,7 +1073,7 @@
     return { money: money, rep: rep, newBest: newBest, best: rec.best, loss: loss };
   }
 
-  return { HALF: HALF, RING: RING, SEA_X: SEA_X, SURF: SURF, SPEED: SPEED, rng: rng, buildCity: buildCity, nearestEdge: nearestEdge, surfaceAt: surfaceAt, areaAt: areaAt, route: route, resample: resample,
+  return { HALF: HALF, RING: RING, SEA_X: SEA_X, LAND: LAND, ISLAND: ISLAND, BRIDGE: BRIDGE, Craft: C, isWaterAt: isWaterAt, groundAt: groundAt, spawnCraft: spawnCraft, rentCraft: rentCraft, playerInfo: playerInfo, policeUnits: policeUnits, waterPointNear: waterPointNear, SURF: SURF, SPEED: SPEED, rng: rng, buildCity: buildCity, nearestEdge: nearestEdge, surfaceAt: surfaceAt, areaAt: areaAt, route: route, resample: resample,
            makeVehicle: makeVehicle, stepVehicle: stepVehicle, collideVehicles: collideVehicles, createSession: createSession, addVehicle: addVehicle, removeVehicle: removeVehicle, playerVehicle: playerVehicle,
            stepSession: stepSession, nearestEnterable: nearestEnterable, nearestPlace: nearestPlace, enterVehicle: enterVehicle, exitVehicle: exitVehicle, addHeat: addHeat,
            startStreetRace: startStreetRace, racePosition: racePosition, cleanupRace: cleanupRace, makeMission: makeMission, abortMission: abortMission, streetRaceReward: streetRaceReward, applyStreetRace: applyStreetRace,

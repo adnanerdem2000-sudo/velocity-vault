@@ -184,11 +184,19 @@
     sc.add(sun); sc.add(sun.target);
     // Zemin, kumsal, deniz, liman platformu
     var grass = new T.MeshStandardMaterial({ map: tex(256, 256, function (ctx, w, h) { ctx.fillStyle = "#5d7d3c"; ctx.fillRect(0, 0, w, h); for (var i = 0; i < 3000; i++) { ctx.fillStyle = ["rgba(40,70,20,.35)", "rgba(120,150,60,.3)", "rgba(80,100,40,.3)"][i % 3]; ctx.fillRect(Math.random() * w, Math.random() * h, 3, 3); } }, [180, 180]), roughness: 1 });
-    var ground = new T.Mesh(new T.PlaneGeometry(1500, 1800), grass); ground.rotation.x = -Math.PI / 2; ground.position.set(-150, -0.03, 0); ground.receiveShadow = true; sc.add(ground);
-    var sand = new T.Mesh(new T.PlaneGeometry(40, 1800), new T.MeshStandardMaterial({ map: tex(128, 128, function (ctx, w, h) { ctx.fillStyle = "#d8c08a"; ctx.fillRect(0, 0, w, h); noise(ctx, w, h, 900, 0.12); }, [4, 180]), roughness: 1 }));
-    sand.rotation.x = -Math.PI / 2; sand.position.set(W.seaX - 18, -0.02, 0); sand.receiveShadow = true; sc.add(sand);
-    var sea = this.sea = new T.Mesh(new T.PlaneGeometry(1400, 2600), new T.MeshStandardMaterial({ color: 0x2c6e9e, roughness: 0.12, metalness: 0.35, envMapIntensity: 1.2 }));
-    sea.rotation.x = -Math.PI / 2; sea.position.set(W.seaX + 700, -0.6, 0); sc.add(sea);
+    // Kara kütleleri: kumsal kenarlı levha (deniz seviyesinin üstünde) + çim; Martı Adası aynı şekilde
+    var sandM = new T.MeshStandardMaterial({ map: tex(128, 128, function (ctx, w, h) { ctx.fillStyle = "#d8c08a"; ctx.fillRect(0, 0, w, h); noise(ctx, w, h, 900, 0.12); }, [60, 60]), roughness: 1 });
+    [W.land, W.island].forEach(function (A, k) {
+      var w = A.x1 - A.x0, d = A.z1 - A.z0, cx = (A.x0 + A.x1) / 2, cz = (A.z0 + A.z1) / 2;
+      var slab = new T.Mesh(new T.BoxGeometry(w, 1.4, d), sandM); slab.position.set(cx, -0.75, cz); slab.receiveShadow = true; sc.add(slab);
+      var gm = new T.Mesh(new T.PlaneGeometry(w - 56, d - 56), k ? grass.clone() : grass); gm.rotation.x = -Math.PI / 2; gm.position.set(cx, -0.03, cz); gm.receiveShadow = true; sc.add(gm);
+      if (k) { gm.material.map = grass.map.clone(); gm.material.map.repeat.set(30, 50); gm.material.map.needsUpdate = true; }
+    });
+    var seaTex = tex(256, 256, function (ctx, w, h) { ctx.fillStyle = "#2a6f9c"; ctx.fillRect(0, 0, w, h); for (var i = 0; i < 700; i++) { var x = Math.random() * w, y = Math.random() * h, l = 6 + Math.random() * 22; ctx.strokeStyle = Math.random() < 0.5 ? "rgba(255,255,255,.10)" : "rgba(10,40,70,.18)"; ctx.lineWidth = 1 + Math.random() * 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + l / 2, y - 3, x + l, y); ctx.stroke(); } }, [260, 260]);
+    this.seaTex = seaTex;
+    var sea = this.sea = new T.Mesh(new T.PlaneGeometry(W.half * 2 + 3000, W.half * 2 + 3000, 1, 1), new T.MeshStandardMaterial({ color: 0x8fb4cc, map: seaTex, roughness: 0.32, metalness: 0.15, envMapIntensity: 0.7 }));
+    sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.6, 0); sc.add(sea);
+    this.buildCoast();
     var concrete = new T.MeshStandardMaterial({ map: tex(128, 128, function (ctx, w, h) { ctx.fillStyle = "#9c9890"; ctx.fillRect(0, 0, w, h); noise(ctx, w, h, 1500, 0.1); ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.strokeRect(0, 0, w, h); }, [1, 1]), roughness: 0.95 });
     var pg = new Geo(), P = W.port; pg.box((P.x0 + P.x1) / 2 - 1, -2, (P.z0 + P.z1) / 2, P.x1 - P.x0 + 2, 2.01, P.z1 - P.z0, { top: true, tu: 6, su: 6, sv: 6 }); sc.add(pg.mesh(concrete));
     // Bloklar (kaldırımlar), park
@@ -198,6 +206,39 @@
     var swm = sw.mesh(paveMat); swm.castShadow = false; sc.add(swm);
     var pkm = park.mesh(new T.MeshStandardMaterial({ map: grass.map.clone(), roughness: 1 })); pkm.material.map.repeat.set(1, 1); pkm.material.map.needsUpdate = true; pkm.castShadow = false; sc.add(pkm);
     this.buildRoads(); this.buildBuildings(); this.buildProps(); this.buildStreet(); this.buildPlaces();
+  };
+  WorldView.prototype.buildCoast = function () {
+    var W = this.W, sc = this.scene, B = W.bridge;
+    // Martı Köprüsü: tabliye, ayaklar, korkuluklar, kuleler ve askı halatları
+    var deckM = new T.MeshStandardMaterial({ color: 0x8f8b83, roughness: 0.85 }), steel = new T.MeshStandardMaterial({ color: 0x9e1b22, roughness: 0.55, metalness: 0.2 }), cable = new T.MeshStandardMaterial({ color: 0xd8d8d8, roughness: 0.4, metalness: 0.6 });
+    var deck = new T.Mesh(new T.BoxGeometry(B.x1 - B.x0 + 8, 1.2, B.hw * 2 + 1), deckM); deck.position.set((B.x0 + B.x1) / 2, -0.62, B.z); deck.receiveShadow = true; sc.add(deck);
+    for (var x = B.x0 + 20; x < B.x1; x += 40) { var pil = new T.Mesh(new T.BoxGeometry(3, 10, B.hw * 2 - 2), deckM); pil.position.set(x, -6, B.z); sc.add(pil); }
+    [-1, 1].forEach(function (s) { var rail = new T.Mesh(new T.BoxGeometry(B.x1 - B.x0, 1.1, 0.3), steel); rail.position.set((B.x0 + B.x1) / 2, 0.55, B.z + s * (B.hw + 0.4)); sc.add(rail); });
+    var towers = [B.x0 + 75, B.x1 - 75];
+    towers.forEach(function (tx) { [-1, 1].forEach(function (s) { var tw = new T.Mesh(new T.BoxGeometry(2.4, 46, 2.4), steel); tw.position.set(tx, 23, B.z + s * (B.hw + 1.4)); tw.castShadow = true; sc.add(tw); }); var beam = new T.Mesh(new T.BoxGeometry(2.4, 2.4, B.hw * 2 + 5), steel); beam.position.set(tx, 44, B.z); sc.add(beam); });
+    var cg = new T.CylinderGeometry(0.12, 0.12, 1, 6);
+    [-1, 1].forEach(function (s) {
+      var pts = []; for (var i = 0; i <= 40; i++) { var x = B.x0 + (B.x1 - B.x0) * i / 40, mid = (towers[0] + towers[1]) / 2, half = (towers[1] - towers[0]) / 2, u = (x - mid) / half; pts.push(new T.Vector3(x, Math.abs(u) <= 1 ? 6 + 38 * u * u : Math.max(1.2, 44 - (Math.abs(x - mid) - half) * 0.55), B.z + s * (B.hw + 1.4))); }
+      var tube = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 80, 0.28, 6, false), cable); sc.add(tube);
+      for (var j = 1; j < 40; j += 1) { var p = pts[j]; if (p.y < 2) continue; var h = p.y - 1; var hc = new T.Mesh(cg, cable); hc.scale.y = h; hc.position.set(p.x, 1 + h / 2, p.z); sc.add(hc); }
+    });
+    // iskeleler (marinalar)
+    var wood = new T.MeshStandardMaterial({ map: tex(128, 64, function (ctx, w, h) { ctx.fillStyle = "#8a6a4a"; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = "rgba(0,0,0,.35)"; for (var i = 0; i < w; i += 12) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke(); } noise(ctx, w, h, 400, 0.1); }, [8, 1]), roughness: 0.9 });
+    var piers = [[600, -77, 52, 3], [600, -43, 52, 3], [600, -60, 6, 40], [1240, -317, 52, 3], [1240, -283, 52, 3], [1240, -300, 6, 40]];
+    piers.forEach(function (q) { var m = new T.Mesh(new T.BoxGeometry(q[2], 0.3, q[3]), wood); m.position.set(q[0] + q[2] / 2, 0.05, q[1]); m.receiveShadow = true; sc.add(m); for (var x = q[0] + 3; x < q[0] + q[2]; x += 6) [-1, 1].forEach(function (s) { if (q[3] < 5) { var post = new T.Mesh(new T.CylinderGeometry(0.15, 0.15, 2.4, 6), wood); post.position.set(x, -0.6, q[1] + s * (q[3] / 2)); sc.add(post); } }); });
+    // helipadler (apron, ada)
+    var hpT = tex(256, 256, function (ctx, w, h) { ctx.fillStyle = "#3a3c40"; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = "#f2c230"; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.42, 0, 7); ctx.stroke(); ctx.fillStyle = "#f4f4f2"; ctx.font = "700 150px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("H", w / 2, h / 2 + 8); });
+    [[205, -395], [120, -395], [1185, -390], [1150, -400]].forEach(function (q) { var pad = new T.Mesh(new T.PlaneGeometry(16, 16), new T.MeshStandardMaterial({ map: hpT, roughness: 0.8 })); pad.rotation.x = -Math.PI / 2; pad.position.set(q[0], 0.025, q[1]); sc.add(pad); });
+    var apron = new T.Mesh(new T.PlaneGeometry(140, 28), new T.MeshStandardMaterial({ color: 0x55575c, roughness: 0.9 })); apron.rotation.x = -Math.PI / 2; apron.position.set(150, 0.012, -395); sc.add(apron);
+    // deniz feneri
+    W.props.filter(function (p) { return p.type === "lighthouse"; }).forEach(function (p) {
+      var g = new T.Group(); g.position.set(p.x, 0, p.z); sc.add(g);
+      for (var i = 0; i < 6; i++) { var seg = new T.Mesh(new T.CylinderGeometry(2.6 - i * 0.18, 2.8 - i * 0.18, 4, 18), new T.MeshStandardMaterial({ color: i % 2 ? 0xc8102e : 0xf4f4f2, roughness: 0.6 })); seg.position.y = 2 + i * 4; seg.castShadow = true; g.add(seg); }
+      var lamp = new T.Mesh(new T.CylinderGeometry(1.6, 1.6, 2.4, 12), new T.MeshStandardMaterial({ color: 0xfff1c0, emissive: 0xfff1c0, emissiveIntensity: 0.6, transparent: true, opacity: 0.85 })); lamp.position.y = 25.2; g.add(lamp);
+      var cap = new T.Mesh(new T.ConeGeometry(2.2, 2, 14), new T.MeshStandardMaterial({ color: 0x2a2d33 })); cap.position.y = 27.4; g.add(cap);
+      var beam = new T.Mesh(new T.ConeGeometry(6, 90, 16, 1, true), new T.MeshBasicMaterial({ color: 0xfff1c0, transparent: true, opacity: 0.0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); beam.rotation.z = Math.PI / 2; beam.position.x = 45; var piv = new T.Group(); piv.position.y = 25.2; piv.add(beam); g.add(piv);
+      this.lighthouse = { lamp: lamp, piv: piv, beam: beam };
+    }, this);
   };
   WorldView.prototype.buildRoads = function () {
     var W = this.W, sc = this.scene, byKind = {};
@@ -445,6 +486,12 @@
   // ---------- Araç görselleri ----------
   WorldView.prototype.carObj = function (v) {
     if (this.carObjs[v.id]) return this.carObjs[v.id];
+    if (v.p.kind && v.p.kind !== "car" && root.VVCraft3D) {
+      var co = root.VVCraft3D.build(v.p.craft, { police: v.police }), cu = co.userData;
+      co.traverse(function (o) { if (o.isMesh && o.material && !o.material.transparent) o.castShadow = true; });
+      co.userData = Object.assign(cu, { wheels: [], spin: 0, sc: 1, glow: new T.Group(), craft: true });
+      co.rotation.order = "YZX"; this.scene.add(co); this.carObjs[v.id] = co; return co;
+    }
     var m = v.model, TRAFFIC = ["#f4f4f2", "#1b1d22", "#9aa3ad", "#5c6670", "#8c1c2b", "#1d3fbf", "#c8102e", "#2a4a3a", "#d8cbb0", "#f2c230", "#3a5f8f", "#6b4a2f"];
     if (!v.paint && !v.inst && !v.police && !v.racer) v.paint = (v.id % 3 === 0) ? m.visual.paletteDefault : TRAFFIC[(v.id * 7) % TRAFFIC.length];
     var paint = v.paint || (v.inst && v.inst.paint) || (v.police ? "#f4f4f2" : m.visual.paletteDefault), key = m.id + "|" + paint + "|" + (v.inst && v.inst.vin ? v.inst.vin + (v.inst.installedParts || []).join(",") + v.inst.wheel + JSON.stringify(v.inst.style || null) : "");
@@ -485,11 +532,45 @@
       else if (part === "lightF") o.material = df > 0.6 ? bl : B.mat; else if (part === "lightR") o.material = dr > 0.6 ? bl : B.mat;
     });
   };
+  WorldView.prototype.syncCraft = function (o, v, dt, night) {
+    var u = o.userData, boat = v.p.kind === "boat";
+    o.position.set(v.x, (v.y || 0) + (boat ? -0.3 : 0), v.z);
+    o.rotation.set(v.roll || 0, -v.heading, -(v.pitch || 0));
+    var spin = (v.rotor || 0) * dt * 42;
+    u.rotors.forEach(function (r) { r.rotation.y += spin; }); u.tailRotors.forEach(function (r) { r.rotation.z += spin * 1.6; });
+    if (u.disc) u.disc.material.opacity = (v.rotor || 0) > 0.6 ? 0.18 : 0;
+    u.props.forEach(function (pr) { pr.rotation.x += dt * (v.throttle ? 60 : (v.driven ? 25 : 0)); });
+    if (u.flame) u.flame.material.opacity = v.throttle ? 0.55 + Math.random() * 0.2 : 0;
+    if (u.wake) { var sp = Math.abs(v.speed) / v.p.topSpeed; u.wake.material.opacity = Math.min(0.55, sp * 0.8); u.wake.scale.x = 0.6 + sp * 0.8; }
+    if (u.nav) u.nav.visible = night > 0.25 || v.p.kind !== "boat";
+    if (u.lights) { var ph = Math.floor(this.time * 6) % 2, act = v.ai && v.ai.type && v.ai.type !== "despawn"; u.lights[0].material.emissiveIntensity = act ? (ph ? 2.5 : 0.1) : 0.4; u.lights[1].material.emissiveIntensity = act ? (ph ? 0.1 : 2.5) : 0.4; }
+    if (v.wrecked) {
+      if (!u.burnt) { u.burnt = true; o.traverse(function (m) { if (m.isMesh && m.material && m.material.color) { m.material = m.material.clone(); m.material.color.multiplyScalar(0.25); } }); }
+      u.smokeT = (u.smokeT || 0) - dt; if (u.smokeT <= 0 && (v.y || 0) > -2.5) { u.smokeT = 0.12; this.spawnFx(v.x + (Math.random() - 0.5) * 2, (v.y || 0) + 1.5, v.z + (Math.random() - 0.5) * 2, { color: Math.random() < 0.3 ? 0xff8a30 : 0x2a2a2a, size: 2.2, grow: 3, up: 3, spread: 1, life: 1.6, gravity: 0.6, opacity: 0.7, additive: false }); }
+    }
+    if (boat && Math.abs(v.speed) > 6 && Math.random() < dt * 20) { var bx = v.x - Math.cos(v.heading) * v.p.length * 0.5, bz = v.z - Math.sin(v.heading) * v.p.length * 0.5; this.spawnFx(bx, -0.3, bz, { color: 0xffffff, size: 0.9, grow: 1.5, up: 1.2, spread: 2, life: 0.7, gravity: -4, opacity: 0.8 }); }
+    if (v.p.kind === "heli" && (v.rotor || 0) > 0.8 && (v.y || 0) < 12 && Math.random() < dt * 14) { var a = Math.random() * 6.28, r0 = 4 + Math.random() * 3, gy = Wd.groundAt(this.W, v.x, v.z); this.spawnFx(v.x + Math.cos(a) * r0, gy + 0.3, v.z + Math.sin(a) * r0, { color: this.W.isWater(v.x, v.z) ? 0xffffff : 0xc9b79a, size: 1.4, grow: 2, up: 0.4, spread: 4, vx: Math.cos(a) * 4, vz: Math.sin(a) * 4, life: 0.9, gravity: 0, opacity: 0.5 }); }
+  };
+  WorldView.prototype.syncHeliSpot = function (night) {
+    var S = this.S, h = S.vehicles.find(function (v) { return v.ai && v.ai.type === "policeHeli"; }), pv = Wd.playerVehicle(S);
+    if (!this.heliSpot) {
+      this.heliSpot = new T.SpotLight(0xe8f0ff, 0, 220, 0.16, 0.5, 1); this.scene.add(this.heliSpot); this.scene.add(this.heliSpot.target);
+      this.heliCone = new T.Mesh(new T.ConeGeometry(7, 1, 20, 1, true), new T.MeshBasicMaterial({ color: 0xe8f0ff, transparent: true, opacity: 0.1, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); this.scene.add(this.heliCone);
+    }
+    if (!h || h.y < 5) { this.heliSpot.intensity = 0; this.heliCone.visible = false; return; }
+    var wd = S.wanted, tx = wd.seen ? (pv ? pv.x : S.player.x) : (wd.lastX || h.x), tz = wd.seen ? (pv ? pv.z : S.player.z) : (wd.lastZ || h.z);
+    if (!wd.seen) { tx += Math.sin(this.time * 0.7) * 30; tz += Math.cos(this.time * 0.5) * 30; }
+    this.heliSpot.position.set(h.x, h.y - 1, h.z); this.heliSpot.target.position.set(tx, 0, tz); this.heliSpot.intensity = night > 0.3 ? 4 : 0;
+    var dx = tx - h.x, dy = -(h.y - 1), dz = tz - h.z, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    this.heliCone.visible = night > 0.2; this.heliCone.scale.set(1, len, 1); this.heliCone.position.set(h.x + dx / 2, h.y - 1 + dy / 2, h.z + dz / 2);
+    this.heliCone.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), new T.Vector3(dx / len, dy / len, dz / len)); this.heliCone.material.opacity = 0.07 + night * 0.08;
+  };
   WorldView.prototype.syncVehicles = function (dt) {
     var S = this.S, seen = {}, self = this, night = this.night || 0, pv = Wd.playerVehicle(S);
     S.vehicles.forEach(function (v) {
       seen[v.id] = true; var o = self.carObj(v);
       o.visible = !(v.ghost && v.ai && v.ai.type === "despawn");
+      if (o.userData.craft) { self.syncCraft(o, v, dt, night); return; }
       o.position.set(v.x, 0, v.z); o.rotation.set(0, -(v.heading + v.slip * 0.22), 0);
       o.rotation.x = -v.slip * 0.06 - (v.throttle - v.brake) * 0.012 * Math.min(1, Math.abs(v.speed) / 5); if (v.towedBy) o.rotation.z = -0.05;
       var u = o.userData; u.spin += v.speed * dt / (v.p.length * 0.12);
@@ -501,10 +582,13 @@
       self.applyDamage(o, v);
     });
     Object.keys(this.carObjs).forEach(function (id) { if (!seen[id]) { self.scene.remove(self.carObjs[id]); delete self.carObjs[id]; } });
-    this.syncTags();
+    this.syncTags(); this.syncHeliSpot(night);
+    if (this.seaTex) { this.seaTex.offset.x = (this.time * 0.004) % 1; this.seaTex.offset.y = (this.time * 0.0025) % 1; }
+    if (this.lighthouse) { this.lighthouse.piv.rotation.y += dt * 0.8; this.lighthouse.beam.material.opacity = night > 0.3 ? 0.16 : 0; this.lighthouse.lamp.material.emissiveIntensity = night > 0.3 ? 2.5 : 0.6; }
     // oyuncu farı
     if (!this.headlight) { this.headlight = new T.SpotLight(0xfff1d0, 0, 70, 0.55, 0.5, 1.2); this.scene.add(this.headlight); this.scene.add(this.headlight.target); }
-    if (pv) { var fx = Math.cos(pv.heading), fz = Math.sin(pv.heading); this.headlight.position.set(pv.x + fx * 2, 1.0, pv.z + fz * 2); this.headlight.target.position.set(pv.x + fx * 25, 0, pv.z + fz * 25); this.headlight.intensity = night > 0.3 ? 2.2 : 0; } else this.headlight.intensity = 0;
+    if (pv && pv.p.kind && pv.p.kind !== "car") this.headlight.intensity = 0;
+    else if (pv) { var fx = Math.cos(pv.heading), fz = Math.sin(pv.heading); this.headlight.position.set(pv.x + fx * 2, 1.0, pv.z + fz * 2); this.headlight.target.position.set(pv.x + fx * 25, 0, pv.z + fz * 25); this.headlight.intensity = night > 0.3 ? 2.2 : 0; } else this.headlight.intensity = 0;
   };
   // Çok oyunculu: araç üstü isim etiketleri ve yaya arkadaşlar
   function tagSprite(text, color) {
@@ -703,17 +787,21 @@
       var cp = Math.cos(pl.pitch); this.camLook.set(pl.x + Math.cos(pl.yaw) * cp, 1.68 + Math.sin(pl.pitch), pl.z + Math.sin(pl.yaw) * cp); cam.lookAt(this.camLook);
       cam.fov += (72 - cam.fov) * Math.min(1, dt * 5); cam.updateProjectionMatrix(); this.camInit = false; return;
     }
-    var h = pv.heading, spd = Math.max(0, pv.speed), k = 1 - Math.pow(0.0006, dt);
+    var h = pv.heading, spd = Math.max(0, pv.speed), k = 1 - Math.pow(0.0006, dt), vy0 = pv.y || 0, air = pv.p.kind === "heli" || pv.p.kind === "plane", bigBoat = pv.p.kind === "boat" && pv.p.length > 6;
     if (this.camLookT > 0) this.camLookT -= dt; else { this.camYaw *= Math.pow(0.05, dt); this.camPitch *= Math.pow(0.05, dt); }
     if (this.camMode === 2 || this.camMode === 3) { // kaput / kokpit
-      var fwd = this.camMode === 2 ? pv.p.length * 0.12 : -pv.p.length * 0.05, up = this.camMode === 2 ? 1.25 : 1.12, side = this.camMode === 3 ? -0.38 : 0;
+      var fwd = this.camMode === 2 ? pv.p.length * 0.12 : -pv.p.length * 0.05, up = (this.camMode === 2 ? 1.25 : 1.12) + vy0 + (air ? 0.7 : pv.p.kind === "boat" ? 0.6 : 0), side = this.camMode === 3 ? -0.38 : 0;
+      if (air && this.camMode === 2) { fwd = pv.p.length * 0.3; up = vy0 + 1.9; }
       var ch = Math.cos(h), sh = Math.sin(h);
       cam.position.set(pv.x + ch * fwd - sh * side, up, pv.z + sh * fwd + ch * side);
       var lh = h + this.camYaw; this.camLook.set(cam.position.x + Math.cos(lh) * 10, up - 0.4 + this.camPitch * -6, cam.position.z + Math.sin(lh) * 10); cam.lookAt(this.camLook);
-      if (this.camMode === 3) this.showCockpit(pv);
+      if (this.camMode === 3 && !pv.p.kind || this.camMode === 3 && pv.p.kind === "car") this.showCockpit(pv);
       cam.fov += ((this.camMode === 3 ? 72 : 68) + Math.min(14, spd * 0.18) + (pv.nitroOn ? 6 : 0) - cam.fov) * k; cam.updateProjectionMatrix(); this.camInit = false; return;
     }
     var far = this.camMode === 1, back = (far ? 11 : 6.8) + spd * 0.05 + pv.p.length * 0.25, upc = (far ? 4.6 : 2.6) + spd * 0.01 + this.camPitch * 4;
+    if (air) { back = (far ? 30 : 17) + spd * 0.06 + pv.p.length * 0.3; upc = (far ? 11 : 5.5) + this.camPitch * 6 - (pv.vy || 0) * 0.15; }
+    else if (bigBoat) { back += pv.p.length * 0.25; upc += pv.p.length * 0.12; }
+    upc += vy0;
     if (S.mission && S.mission.broken && S.vehicles.some(function (v) { return v.towedBy === pv.id; })) { back += 6; upc += 2; }
     var ah = h + Math.PI * 0 + this.camYaw, px = pv.x - Math.cos(ah) * back, pz = pv.z - Math.sin(ah) * back, py = upc;
     if (!this.camInit) { this.camPos.set(px, py, pz); this.camInit = true; }
@@ -721,11 +809,13 @@
     // kamera çarpışması: binaların içine girmesin (araca doğru kısalt), araçların içindeyse yüksel
     var W = this.W, cp = this.camPos, self2 = this;
     function inside(x, z) { var near = W.colGrid.query(x, z, 3); for (var i = 0; i < near.length; i++) { var c = near[i]; if (c.kind === "building" && Math.abs(x - c.x) < c.hx + 0.6 && Math.abs(z - c.z) < c.hz + 0.6) return true; } return false; }
-    if (inside(cp.x, cp.z)) { for (var f = 0.85; f > 0.15; f -= 0.1) { var tx = pv.x + (cp.x - pv.x) * f, tz = pv.z + (cp.z - pv.z) * f; if (!inside(tx, tz)) { cp.x = tx; cp.z = tz; break; } } }
+    if (!air && inside(cp.x, cp.z)) { for (var f = 0.85; f > 0.15; f -= 0.1) { var tx = pv.x + (cp.x - pv.x) * f, tz = pv.z + (cp.z - pv.z) * f; if (!inside(tx, tz)) { cp.x = tx; cp.z = tz; break; } } }
     for (var vi = 0; vi < S.vehicles.length; vi++) { var o = S.vehicles[vi]; if (o === pv) continue; var dx = cp.x - o.x, dz = cp.z - o.z; if (Math.abs(dx) > 8 || Math.abs(dz) > 8) continue; var lx = dx * Math.cos(o.heading) + dz * Math.sin(o.heading), lz = -dx * Math.sin(o.heading) + dz * Math.cos(o.heading); if (Math.abs(lx) < o.p.length / 2 + 0.6 && Math.abs(lz) < o.p.widthM / 2 + 0.6) cp.y = Math.max(cp.y, 3.4); }
     cam.position.copy(this.camPos);
     if (this.shake > 0.01) { cam.position.x += (Math.random() - 0.5) * this.shake * 0.5; cam.position.y += (Math.random() - 0.5) * this.shake * 0.35; cam.position.z += (Math.random() - 0.5) * this.shake * 0.5; this.shake *= Math.pow(0.02, dt); } else this.shake = 0;
-    this.camLook.set(pv.x + Math.cos(h) * 5, 1.1, pv.z + Math.sin(h) * 5); cam.lookAt(this.camLook);
+    if (cp.y < -0.2) cp.y = -0.2;
+    if (air && cam.position.y < Wd.groundAt(this.W, cam.position.x, cam.position.z) + 1.5) cam.position.y = Wd.groundAt(this.W, cam.position.x, cam.position.z) + 1.5;
+    this.camLook.set(pv.x + Math.cos(h) * (air ? 12 : 5), 1.1 + vy0 + (air ? 1 : 0), pv.z + Math.sin(h) * (air ? 12 : 5)); cam.lookAt(this.camLook);
     cam.fov += (62 + Math.min(16, spd * 0.2) + (pv.nitroOn ? 7 : 0) - cam.fov) * k; cam.updateProjectionMatrix();
   };
   // Oyuncu karakteri: üçüncü şahısta görünür, yürüme yönüne döner
@@ -830,14 +920,14 @@
   // ---------- Haritalar ----------
   WorldView.prototype.mapImage = function () {
     if (this._map) return this._map;
-    var W = this.W, size = 1024, c = document.createElement("canvas"); c.width = c.height = size; var ctx = c.getContext("2d"), s = size / (W.half * 2), X = function (x) { return (x + W.half) * s; };
-    ctx.fillStyle = "#4f6b38"; ctx.fillRect(0, 0, size, size);
-    ctx.fillStyle = "#2c6e9e"; ctx.fillRect(X(W.seaX), 0, size, size); ctx.fillStyle = "#d8c08a"; ctx.fillRect(X(W.seaX - 28), 0, 28 * s, size);
+    var W = this.W, size = 2048, c = document.createElement("canvas"); c.width = c.height = size; var ctx = c.getContext("2d"), s = size / (W.half * 2), X = function (x) { return (x + W.half) * s; };
+    ctx.fillStyle = "#2c6e9e"; ctx.fillRect(0, 0, size, size);
+    [W.land, W.island].forEach(function (A) { ctx.fillStyle = "#d8c08a"; ctx.fillRect(X(A.x0), X(A.z0), (A.x1 - A.x0) * s, (A.z1 - A.z0) * s); ctx.fillStyle = "#4f6b38"; ctx.fillRect(X(A.x0 + 28), X(A.z0 + 28), (A.x1 - A.x0 - 56) * s, (A.z1 - A.z0 - 56) * s); });
     ctx.fillStyle = "#8f8c86"; ctx.fillRect(X(W.port.x0), X(W.port.z0), (W.port.x1 - W.port.x0) * s, (W.port.z1 - W.port.z0) * s);
     W.blocks.forEach(function (b) { ctx.fillStyle = b.park ? "#5f8a42" : "#9c988f"; ctx.fillRect(X(b.x0), X(b.z0), (b.x1 - b.x0) * s, (b.z1 - b.z0) * s); });
     W.buildings.forEach(function (b) { ctx.fillStyle = b.place ? (b.color || "#c46a1a") : b.kind === "villa" ? "#c9b49a" : "#6e6c68"; ctx.fillRect(X(b.x - b.w / 2), X(b.z - b.d / 2), b.w * s, b.d * s); });
     ctx.lineCap = "round"; ctx.lineJoin = "round";
-    W.roads.forEach(function (rd) { ctx.strokeStyle = rd.kind === "highway" ? "#f2c96a" : rd.kind === "runway" ? "#55575c" : "#e8e6df"; ctx.lineWidth = Math.max(2, rd.w * s); ctx.beginPath(); rd.pts.forEach(function (p, i) { if (i) ctx.lineTo(X(p[0]), X(p[1])); else ctx.moveTo(X(p[0]), X(p[1])); }); ctx.stroke(); });
+    W.roads.forEach(function (rd) { ctx.strokeStyle = rd.kind === "highway" ? "#f2c96a" : rd.kind === "runway" ? "#55575c" : rd.kind === "bridge" ? "#ff8f6a" : "#e8e6df"; ctx.lineWidth = Math.max(2, rd.w * s); ctx.beginPath(); rd.pts.forEach(function (p, i) { if (i) ctx.lineTo(X(p[0]), X(p[1])); else ctx.moveTo(X(p[0]), X(p[1])); }); ctx.stroke(); });
     this._map = { canvas: c, scale: s }; return this._map;
   };
   WorldView.prototype.drawMinimap = function (canvas, route, target) {

@@ -77,7 +77,7 @@
     // ---------- Yayın ----------
     function myState() {
       var S = ctx.S(), pv = Wd.playerVehicle(S), pl = S.player, o = { nick: nick, col: color, host: isHostCreator ? true : null };
-      if (pv) { o.mode = "car"; o.x = Math.round(pv.x * 10) / 10; o.z = Math.round(pv.z * 10) / 10; o.h = Math.round(pv.heading * 1000) / 1000; o.vx = Math.round(pv.vx * 10) / 10; o.vz = Math.round(pv.vz * 10) / 10; o.st = Math.round(pv.steer * 100) / 100; o.car = { m: pv.model.id, p: pv.paint || (pv.inst && pv.inst.paint) || pv.model.visual.paletteDefault, w: pv.inst && pv.inst.wheel || undefined, s: pv.inst && pv.inst.style && root.VVTuning ? root.VVTuning.compact(pv.inst.style) : undefined }; o.dm = Math.round(pv.damage || 0); }
+      if (pv) { o.mode = "car"; o.x = Math.round(pv.x * 10) / 10; o.z = Math.round(pv.z * 10) / 10; o.h = Math.round(pv.heading * 1000) / 1000; o.vx = Math.round(pv.vx * 10) / 10; o.vz = Math.round(pv.vz * 10) / 10; o.st = Math.round(pv.steer * 100) / 100; o.y = pv.p.kind && pv.p.kind !== "car" ? Math.round((pv.y || 0) * 10) / 10 : undefined; o.pt = pv.p.kind && pv.p.kind !== "car" ? [Math.round((pv.pitch || 0) * 100) / 100, Math.round((pv.roll || 0) * 100) / 100] : undefined; o.car = { m: pv.model.id, p: pv.paint || (pv.inst && pv.inst.paint) || pv.model.visual.paletteDefault, w: pv.inst && pv.inst.wheel || undefined, s: pv.inst && pv.inst.style && root.VVTuning ? root.VVTuning.compact(pv.inst.style) : undefined }; o.dm = Math.round(pv.damage || 0); }
       else { o.mode = "foot"; o.x = Math.round(pl.x * 10) / 10; o.z = Math.round(pl.z * 10) / 10; o.h = Math.round(pl.yaw * 100) / 100; o.car = null; }
       if (amHost() && hostRace) o.rc = hostRace; else o.rc = null;
       if (mpRace) o.rp = { q: mpRace.seq, s: Math.round(mpRace.progress()), f: mpRace.fin, x: mpRace.dnf || undefined }; else o.rp = null;
@@ -117,6 +117,17 @@
         var r = remotes[p.peer] || (remotes[p.peer] = { peer: p.peer });
         if (r.stamp !== p.updatedAt) { r.stamp = p.updatedAt; r.rx = num(pr.x); r.rz = num(pr.z); r.rh = num(pr.h); r.rvx = num(pr.vx); r.rvz = num(pr.vz); r.recv = performance.now(); }
         var col = /^#[0-9a-f]{6}$/i.test(pr.col || "") ? pr.col : "#4fd8ff", nm = clean(pr.nick);
+        var craftId = pr.car && typeof pr.car.m === "string" && pr.car.m.indexOf("craft_") === 0 ? pr.car.m.slice(6) : null, C = Wd.Craft;
+        if (craftId && C.TYPES[craftId] && pr.mode === "car") {
+          if (r.v && r.key !== "craft|" + craftId) { Wd.removeVehicle(S, r.v); r.v = null; }
+          if (!r.v) { r.key = "craft|" + craftId; r.v = Wd.addVehicle(S, C.params(craftId), r.rx, r.rz, r.rh, { model: C.model(craftId), remote: true, peer: p.peer, driven: true, tag: nm, tagColor: col }); r.v.rotor = 1; }
+          var cv = r.v, ag = Math.min(0.5, (performance.now() - r.recv) / 1000), kc = Math.min(1, dt * 12), ctx2 = r.rx + r.rvx * ag, ctz = r.rz + r.rvz * ag;
+          if (Math.hypot(ctx2 - cv.x, ctz - cv.z) > 40) { cv.x = ctx2; cv.z = ctz; } else { cv.x += (ctx2 - cv.x) * kc; cv.z += (ctz - cv.z) * kc; }
+          var dh2 = r.rh - cv.heading; while (dh2 > Math.PI) dh2 -= Math.PI * 2; while (dh2 < -Math.PI) dh2 += Math.PI * 2; cv.heading += dh2 * kc;
+          cv.y += (num(pr.y) - (cv.y || 0)) * kc; if (Array.isArray(pr.pt)) { cv.pitch = num(pr.pt[0]); cv.roll = num(pr.pt[1]); }
+          cv.vx = r.rvx; cv.vz = r.rvz; cv.speed = Math.hypot(r.rvx, r.rvz); cv.throttle = cv.speed > 1 ? 1 : 0; cv.tag = nm; cv.tagColor = col;
+          return;
+        }
         var model = pr.car && E.models[pr.car.m], paint = pr.car && /^#[0-9a-f]{6}$/i.test(pr.car.p || "") ? pr.car.p : null;
         if (pr.mode === "car" && model) {
           var rStyle = root.VVTuning ? root.VVTuning.sanitize(pr.car.s) : null, rWheel = model.compat.wheelSizes.indexOf(+pr.car.w) >= 0 ? +pr.car.w : model.compat.wheelSizes[0];
