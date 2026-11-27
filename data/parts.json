@@ -1,0 +1,217 @@
+[
+ {
+  "id": "ecu_1",
+  "slot": "ecu",
+  "name": "ECU yazılımı · Kademe 1",
+  "tier": 1,
+  "price": 900,
+  "statDeltas": {
+   "hp": 0.06,
+   "torqueNm": 0.06
+  },
+  "ev": false
+ },
+ {
+  "id": "ecu_2",
+  "slot": "ecu",
+  "name": "ECU yazılımı · Kademe 2",
+  "tier": 2,
+  "price": 2400,
+  "statDeltas": {
+   "hp": 0.12,
+   "torqueNm": 0.12
+  },
+  "ev": false
+ },
+ {
+  "id": "exhaust_1",
+  "slot": "exhaust",
+  "name": "Spor egzoz",
+  "tier": 1,
+  "price": 1400,
+  "statDeltas": {
+   "hp": 0.04,
+   "weightKg": -8
+  },
+  "ev": false
+ },
+ {
+  "id": "exhaust_2",
+  "slot": "exhaust",
+  "name": "Titanyum egzoz sistemi",
+  "tier": 2,
+  "price": 4800,
+  "statDeltas": {
+   "hp": 0.08,
+   "weightKg": -22
+  },
+  "ev": false
+ },
+ {
+  "id": "turbo_1",
+  "slot": "turbo",
+  "name": "Turbo kiti · Kademe 1",
+  "tier": 2,
+  "price": 7500,
+  "statDeltas": {
+   "hp": 0.22,
+   "torqueNm": 0.25,
+   "weightKg": 18
+  },
+  "ev": false
+ },
+ {
+  "id": "turbo_2",
+  "slot": "turbo",
+  "name": "Büyük turbo · Kademe 2",
+  "tier": 3,
+  "price": 18000,
+  "statDeltas": {
+   "hp": 0.4,
+   "torqueNm": 0.42,
+   "weightKg": 26
+  },
+  "ev": false
+ },
+ {
+  "id": "brakes_1",
+  "slot": "brakes",
+  "name": "Delikli disk + spor balata",
+  "tier": 1,
+  "price": 1800,
+  "statDeltas": {
+   "braking": 8
+  },
+  "ev": true
+ },
+ {
+  "id": "brakes_2",
+  "slot": "brakes",
+  "name": "Karbon-seramik fren",
+  "tier": 3,
+  "price": 12000,
+  "statDeltas": {
+   "braking": 18,
+   "weightKg": -16
+  },
+  "ev": true
+ },
+ {
+  "id": "susp_1",
+  "slot": "suspension",
+  "name": "Spor yay + amortisör",
+  "tier": 1,
+  "price": 2200,
+  "statDeltas": {
+   "handling": 6
+  },
+  "ev": true
+ },
+ {
+  "id": "susp_2",
+  "slot": "suspension",
+  "name": "Coilover takımı",
+  "tier": 2,
+  "price": 6500,
+  "statDeltas": {
+   "handling": 14
+  },
+  "ev": true
+ },
+ {
+  "id": "tires_1",
+  "slot": "tires",
+  "name": "Yarı slik lastik",
+  "tier": 2,
+  "price": 2600,
+  "statDeltas": {
+   "handling": 8,
+   "braking": 6
+  },
+  "ev": true
+ },
+ {
+  "id": "weight_1",
+  "slot": "weight",
+  "name": "Ağırlık azaltma · iç mekân söküm",
+  "tier": 2,
+  "price": 3200,
+  "statDeltas": {
+   "weightKg": -85,
+   "handling": 3
+  },
+  "ev": true
+ },
+ {
+  "id": "gearbox_1",
+  "slot": "gearbox",
+  "name": "Kısa dişli şanzıman",
+  "tier": 2,
+  "price": 5400,
+  "statDeltas": {
+   "accel": -0.3
+  },
+  "ev": false
+ },
+ {
+  "id": "battery_1",
+  "slot": "ecu",
+  "name": "Batarya yazılımı · güç kilidi açma",
+  "tier": 2,
+  "price": 3800,
+  "statDeltas": {
+   "hp": 0.1,
+   "torqueNm": 0.1
+  },
+  "ev": true,
+  "evOnly": true
+ },
+ {
+  "id": "ecu_race",
+  "slot": "ecu",
+  "name": "Yarış ECU · Kademe 4",
+  "tier": 4,
+  "price": 9500,
+  "statDeltas": {
+   "hp": 0.18,
+   "torqueNm": 0.18
+  },
+  "ev": false,
+  "requires": {
+   "career": "tuning",
+   "level": 4
+  }
+ },
+ {
+  "id": "brakes_race",
+  "slot": "brakes",
+  "name": "Yarış fren seti · Kademe 4",
+  "tier": 4,
+  "price": 16000,
+  "statDeltas": {
+   "braking": 24,
+   "weightKg": -20
+  },
+  "ev": true,
+  "requires": {
+   "career": "tuning",
+   "level": 4
+  }
+ },
+ {
+  "id": "wheels_light",
+  "slot": "weight",
+  "name": "Hafif dövme jant seti · Kademe 4",
+  "tier": 4,
+  "price": 12000,
+  "statDeltas": {
+   "weightKg": -60,
+   "handling": 6
+  },
+  "ev": true,
+  "requires": {
+   "career": "tuning",
+   "level": 4
+  }
+ }
+]

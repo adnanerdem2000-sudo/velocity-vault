@@ -1,0 +1,227 @@
+{
+ "Orbis": {
+  "country": "Türkiye",
+  "style": "Ekonomik ve pratik",
+  "light": "slim",
+  "grille": "slot",
+  "rim": 5,
+  "accent": "#5fb3e6",
+  "badge": "#2b6cb0"
+ },
+ "Lindqvist": {
+  "country": "İsveç",
+  "style": "Güvenli hız, turbo wagon geleneği",
+  "light": "rect",
+  "grille": "bars",
+  "rim": 6,
+  "accent": "#c9ccd1",
+  "badge": "#1f3b6b"
+ },
+ "Kiryu": {
+  "country": "Japonya",
+  "style": "Hafif, yüksek devirli, modifiyeye açık",
+  "light": "angular",
+  "grille": "mesh",
+  "rim": 5,
+  "rimWidth": 2.6,
+  "accent": "#e02b2b",
+  "badge": "#b4121b"
+ },
+ "Rheinwerk": {
+  "country": "Almanya",
+  "style": "Hassas mühendislik, otoban hızı",
+  "light": "rect",
+  "grille": "twin",
+  "rim": 10,
+  "rimWidth": 1.3,
+  "accent": "#c9ccd1",
+  "badge": "#1a2a44"
+ },
+ "Falcone": {
+  "country": "İtalya",
+  "style": "Egzotik, teatral, V12 operası",
+  "light": "slim",
+  "grille": "mesh",
+  "rim": 5,
+  "rimWidth": 3.2,
+  "rimColor": "#2a2d33",
+  "accent": "#f2c230",
+  "badge": "#f2c230"
+ },
+ "Meridian": {
+  "country": "ABD",
+  "style": "Büyük motor, uzun kaput, düz yol",
+  "light": "rect",
+  "grille": "chrome",
+  "rim": 5,
+  "rimWidth": 3,
+  "accent": "#d9dde3",
+  "badge": "#a51d2d"
+ },
+ "Hollis & Ward": {
+  "country": "İngiltere",
+  "style": "Zarif klasikler, tel jant, krom",
+  "light": "round",
+  "grille": "chrome",
+  "rim": 8,
+  "rimWidth": 1.1,
+  "accent": "#d9dde3",
+  "badge": "#0b5d3b"
+ },
+ "Chevalier": {
+  "country": "Fransa",
+  "style": "Hafif, çevik, karakterli",
+  "light": "rect",
+  "grille": "slot",
+  "rim": 4,
+  "rimWidth": 3.4,
+  "accent": "#c9ccd1",
+  "badge": "#1d4ed8"
+ },
+ "Tundra": {
+  "country": "ABD",
+  "style": "Dayanıklı arazi ve SUV",
+  "light": "rect",
+  "grille": "bars",
+  "rim": 6,
+  "rimWidth": 2.6,
+  "accent": "#5c6b4a",
+  "badge": "#3b4a2e"
+ },
+ "Voltara": {
+  "country": "ABD",
+  "style": "Elektrikli, pürüzsüz, sessiz güç",
+  "light": "slim",
+  "grille": "none",
+  "rim": 5,
+  "rimWidth": 2,
+  "rimColor": "#9aa3ad",
+  "accent": "#9ad1ff",
+  "badge": "#101418"
+ },
+ "Sakura Micro": {
+  "country": "Japonya",
+  "style": "Kei: küçük, uzun, akıllı",
+  "light": "round",
+  "grille": "slot",
+  "rim": 4,
+  "rimWidth": 2.4,
+  "accent": "#f7b6c2",
+  "badge": "#e75480"
+ },
+ "Baskerville": {
+  "country": "İngiltere",
+  "style": "Çamur, çiftlik, krallık",
+  "light": "round",
+  "grille": "bars",
+  "rim": 5,
+  "rimWidth": 2.8,
+  "rimColor": "#e9e6dc",
+  "accent": "#5c6b4a",
+  "badge": "#2f4858"
+ },
+ "Nordvik": {
+  "country": "Norveç",
+  "style": "Ticari araçlar, fiyort dayanıklılığı",
+  "light": "rect",
+  "grille": "bars",
+  "rim": 6,
+  "rimWidth": 2.2,
+  "rimColor": "#9aa3ad",
+  "accent": "#c9ccd1",
+  "badge": "#1f6f8b"
+ },
+ "Atlas Motor": {
+  "country": "Türkiye",
+  "style": "Kamyon ve pickup, yük taşır",
+  "light": "rect",
+  "grille": "chrome",
+  "rim": 6,
+  "rimWidth": 2.8,
+  "rimColor": "#9aa3ad",
+  "accent": "#d9dde3",
+  "badge": "#c46a1a"
+ },
+ "Daehan": {
+  "country": "Güney Kore",
+  "style": "Hızlı öğrenen, cesur tasarım, uzun garanti",
+  "light": "angular",
+  "grille": "mesh",
+  "rim": 5,
+  "rimWidth": 2.2,
+  "accent": "#2bb5a0",
+  "badge": "#0f4c81"
+ },
+ "Aurelio": {
+  "country": "İtalya",
+  "style": "Küçük, neşeli, şehirli",
+  "light": "round",
+  "grille": "slot",
+  "rim": 4,
+  "rimWidth": 2.6,
+  "accent": "#f2c230",
+  "badge": "#2bb5a0"
+ },
+ "Castellane": {
+  "country": "Fransa",
+  "style": "Lüks, konfor, hidropnömatik zarafet",
+  "light": "slim",
+  "grille": "chrome",
+  "rim": 8,
+  "rimWidth": 1.3,
+  "accent": "#d9dde3",
+  "badge": "#5a3e85"
+ },
+ "Vostok": {
+  "country": "Rusya",
+  "style": "Soğuğa dayanıklı, basit, yıkılmaz",
+  "light": "round",
+  "grille": "bars",
+  "rim": 5,
+  "rimWidth": 2.8,
+  "rimColor": "#e9e6dc",
+  "accent": "#9aa3ad",
+  "badge": "#8c1c2b"
+ },
+ "Ironside": {
+  "country": "ABD",
+  "style": "Kamyon ve pickup: demir gibi",
+  "light": "rect",
+  "grille": "chrome",
+  "rim": 6,
+  "rimWidth": 3,
+  "rimColor": "#9aa3ad",
+  "accent": "#d9dde3",
+  "badge": "#1b1b1b"
+ },
+ "Shinsei": {
+  "country": "Japonya",
+  "style": "Sessiz lüks, kusursuz işçilik, gizli performans",
+  "light": "angular",
+  "grille": "mesh",
+  "rim": 10,
+  "rimWidth": 1.4,
+  "accent": "#c9ccd1",
+  "badge": "#1b1b1b"
+ },
+ "Nuvola": {
+  "country": "İtalya",
+  "style": "Trident'siz üç dişli: lüks sedan ve GT",
+  "light": "slim",
+  "grille": "chrome",
+  "rim": 5,
+  "rimWidth": 3.4,
+  "accent": "#1f3b6b",
+  "badge": "#1f3b6b"
+ },
+ "Pampa": {
+  "country": "Avustralya",
+  "style": "Güney yarımkürenin kas ve ute geleneği",
+  "light": "rect",
+  "grille": "bars",
+  "rim": 5,
+  "rimWidth": 3,
+  "accent": "#f2c230",
+  "badge": "#e07b00"
+ }
+}

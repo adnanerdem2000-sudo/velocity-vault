@@ -1,0 +1,284 @@
+[
+ {
+  "id": "sehir_dostu",
+  "name": "Şehir Dostu",
+  "desc": "Her garaj bir yerden başlar: uygun fiyatlı şehir araçları.",
+  "reward": 12000
+ },
+ {
+  "id": "aile_atleti",
+  "name": "Aile Atleti",
+  "desc": "Turbo wagon'lar: bagaj dolu, pedal yerde.",
+  "reward": 6000
+ },
+ {
+  "id": "kiryu_altin_cag",
+  "name": "Kiryu'nun Altın Çağı",
+  "desc": "90'lar ve 2000'ler Kiryu performans üçlüsü.",
+  "reward": 25000
+ },
+ {
+  "id": "rotary_efsaneleri",
+  "name": "Rotary Efsaneleri",
+  "desc": "Pistonsuz kalp, sonsuz devir.",
+  "reward": 60000
+ },
+ {
+  "id": "atmosferik_sekizler",
+  "name": "Atmosferik Sekizler",
+  "desc": "Turbo yok, devir var.",
+  "reward": 8000
+ },
+ {
+  "id": "italyan_opera",
+  "name": "İtalyan Operası",
+  "desc": "Falcone'nin iki perdesi.",
+  "reward": 120000
+ },
+ {
+  "id": "buyuk_blok",
+  "name": "Büyük Blok",
+  "desc": "Amerikan kasları: ahırdan pistten gelenler.",
+  "reward": 30000
+ },
+ {
+  "id": "ingiliz_bahcesi",
+  "name": "İngiliz Bahçesi",
+  "desc": "Yağmurda bile yakışıklı.",
+  "reward": 20000
+ },
+ {
+  "id": "sicak_hatch_kulubu",
+  "name": "Sıcak Hatch Kulübü",
+  "desc": "80'lerin hafif ve keskin hatchback'leri.",
+  "reward": 7000
+ },
+ {
+  "id": "is_atlari",
+  "name": "İş Atları",
+  "desc": "Çeken, taşıyan, tırmanan.",
+  "reward": 4000
+ },
+ {
+  "id": "akim",
+  "name": "Akım",
+  "desc": "Sessiz ama çok hızlı.",
+  "reward": 15000
+ },
+ {
+  "id": "drift_takimi",
+  "name": "Drift Takımı",
+  "desc": "Yan gitmek için doğanlar.",
+  "reward": 5000
+ },
+ {
+  "id": "kucuk_devler",
+  "name": "Küçük Devler",
+  "desc": "Kei sınıfı: 660 cc, sonsuz karakter.",
+  "reward": 5000
+ },
+ {
+  "id": "ustu_acik",
+  "name": "Üstü Açık",
+  "desc": "Roadster'lar: saç rüzgârda, devir yukarıda.",
+  "reward": 9000
+ },
+ {
+  "id": "kutu_kafalar",
+  "name": "Kutu Kafalar",
+  "desc": "Van ve kamyonlar: hacim de bir erdemdir.",
+  "reward": 7000
+ },
+ {
+  "id": "camur_sevenler",
+  "name": "Çamur Sevenler",
+  "desc": "Arazi araçları: yol bitince başlar.",
+  "reward": 12000
+ },
+ {
+  "id": "ellilerin_kromu",
+  "name": "Ellilerin Kromu",
+  "desc": "50'lerin tüm araçları: 4 model.",
+  "reward": 16000
+ },
+ {
+  "id": "altmislar",
+  "name": "Altmışlar",
+  "desc": "60'ler tüm araçları: 10 model.",
+  "reward": 40000
+ },
+ {
+  "id": "yetmisler",
+  "name": "Yetmişler",
+  "desc": "70'ler tüm araçları: 19 model.",
+  "reward": 76000
+ },
+ {
+  "id": "seksenler",
+  "name": "Seksenler",
+  "desc": "80'ler tüm araçları: 16 model.",
+  "reward": 64000
+ },
+ {
+  "id": "doksanlar",
+  "name": "Doksanlar",
+  "desc": "90'ler tüm araçları: 40 model.",
+  "reward": 160000
+ },
+ {
+  "id": "ikibinler",
+  "name": "İki Binler",
+  "desc": "2000'ler tüm araçları: 33 model.",
+  "reward": 132000
+ },
+ {
+  "id": "onlar",
+  "name": "On'lar",
+  "desc": "2010'ler tüm araçları: 56 model.",
+  "reward": 224000
+ },
+ {
+  "id": "yirmiler",
+  "name": "Yirmiler",
+  "desc": "2020'ler tüm araçları: 35 model.",
+  "reward": 140000
+ },
+ {
+  "id": "marka_orbis",
+  "name": "Orbis Koleksiyonu",
+  "desc": "Ekonomik ve pratik. 15 model.",
+  "reward": 90000
+ },
+ {
+  "id": "marka_lindqvist",
+  "name": "Lindqvist Koleksiyonu",
+  "desc": "Güvenli hız, turbo wagon geleneği. 12 model.",
+  "reward": 72000
+ },
+ {
+  "id": "marka_kiryu",
+  "name": "Kiryu Koleksiyonu",
+  "desc": "Hafif, yüksek devirli, modifiyeye açık. 25 model.",
+  "reward": 150000
+ },
+ {
+  "id": "marka_rheinwerk",
+  "name": "Rheinwerk Koleksiyonu",
+  "desc": "Hassas mühendislik, otoban hızı. 24 model.",
+  "reward": 144000
+ },
+ {
+  "id": "marka_falcone",
+  "name": "Falcone Koleksiyonu",
+  "desc": "Egzotik, teatral, V12 operası. 14 model.",
+  "reward": 84000
+ },
+ {
+  "id": "marka_meridian",
+  "name": "Meridian Koleksiyonu",
+  "desc": "Büyük motor, uzun kaput, düz yol. 21 model.",
+  "reward": 126000
+ },
+ {
+  "id": "marka_hollis_ward",
+  "name": "Hollis & Ward Koleksiyonu",
+  "desc": "Zarif klasikler, tel jant, krom. 14 model.",
+  "reward": 84000
+ },
+ {
+  "id": "marka_chevalier",
+  "name": "Chevalier Koleksiyonu",
+  "desc": "Hafif, çevik, karakterli. 12 model.",
+  "reward": 72000
+ },
+ {
+  "id": "marka_tundra",
+  "name": "Tundra Koleksiyonu",
+  "desc": "Dayanıklı arazi ve SUV. 8 model.",
+  "reward": 48000
+ },
+ {
+  "id": "marka_voltara",
+  "name": "Voltara Koleksiyonu",
+  "desc": "Elektrikli, pürüzsüz, sessiz güç. 7 model.",
+  "reward": 42000
+ },
+ {
+  "id": "marka_sakura_micro",
+  "name": "Sakura Micro Koleksiyonu",
+  "desc": "Kei: küçük, uzun, akıllı. 7 model.",
+  "reward": 42000
+ },
+ {
+  "id": "marka_baskerville",
+  "name": "Baskerville Koleksiyonu",
+  "desc": "Çamur, çiftlik, krallık. 6 model.",
+  "reward": 36000
+ },
+ {
+  "id": "marka_nordvik",
+  "name": "Nordvik Koleksiyonu",
+  "desc": "Ticari araçlar, fiyort dayanıklılığı. 4 model.",
+  "reward": 24000
+ },
+ {
+  "id": "marka_atlas_motor",
+  "name": "Atlas Motor Koleksiyonu",
+  "desc": "Kamyon ve pickup, yük taşır. 5 model.",
+  "reward": 30000
+ },
+ {
+  "id": "marka_daehan",
+  "name": "Daehan Koleksiyonu",
+  "desc": "Hızlı öğrenen, cesur tasarım, uzun garanti. 10 model.",
+  "reward": 60000
+ },
+ {
+  "id": "marka_aurelio",
+  "name": "Aurelio Koleksiyonu",
+  "desc": "Küçük, neşeli, şehirli. 10 model.",
+  "reward": 60000
+ },
+ {
+  "id": "marka_castellane",
+  "name": "Castellane Koleksiyonu",
+  "desc": "Lüks, konfor, hidropnömatik zarafet. 5 model.",
+  "reward": 30000
+ },
+ {
+  "id": "marka_vostok",
+  "name": "Vostok Koleksiyonu",
+  "desc": "Soğuğa dayanıklı, basit, yıkılmaz. 4 model.",
+  "reward": 24000
+ },
+ {
+  "id": "marka_ironside",
+  "name": "Ironside Koleksiyonu",
+  "desc": "Kamyon ve pickup: demir gibi. 5 model.",
+  "reward": 30000
+ },
+ {
+  "id": "marka_pampa",
+  "name": "Pampa Koleksiyonu",
+  "desc": "Güney yarımkürenin kas ve ute geleneği. 5 model.",
+  "reward": 30000
+ },
+ {
+  "id": "kirklar",
+  "name": "Kırklar",
+  "desc": "40'ler tüm araçları: 1 model.",
+  "reward": 4000
+ },
+ {
+  "id": "marka_shinsei",
+  "name": "Shinsei Koleksiyonu",
+  "desc": "Sessiz lüks, kusursuz işçilik, gizli performans. 10 model.",
+  "reward": 60000
+ },
+ {
+  "id": "marka_nuvola",
+  "name": "Nuvola Koleksiyonu",
+  "desc": "Trident'siz üç dişli: lüks sedan ve GT. 12 model.",
+  "reward": 72000
+ }
+]

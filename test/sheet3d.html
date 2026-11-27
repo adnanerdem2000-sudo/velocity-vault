@@ -1,0 +1,12 @@
+<meta charset="utf-8"><style>body{background:#e9e7e2;font:11px system-ui;margin:10px}.g{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}.c{background:#fff;border-radius:6px;padding:3px;text-align:center}img{width:100%;display:block}</style>
+<div class="g" id="g"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../data/bundle.js"></script><script src="../js/carart.js"></script><script src="../js/car3d.js"></script>
+<script>
+var D=window.VV_DATA, byBody={};
+D.cars.filter(function(m){return !m.restorationOf}).forEach(function(m){(byBody[m.body]=byBody[m.body]||[]).push(m)});
+var pick=[]; Object.keys(byBody).forEach(function(b){ var arr=byBody[b]; for(var i=0;i<3&&i<arr.length;i++) pick.push(arr[Math.floor(i*arr.length/3)]); });
+var g=document.getElementById('g'); var t0=performance.now();
+pick.forEach(function(m){ var d=document.createElement('div'); d.className='c'; var img=document.createElement('img'); img.src=VVCar3D.thumbnail(m,null,D.brands); d.appendChild(img); d.insertAdjacentHTML('beforeend','<div>'+m.brand+' '+m.model+' '+m.year+' · '+m.body+'</div>'); g.appendChild(d); });
+document.title='done '+Math.round(performance.now()-t0)+'ms/'+pick.length;
+</script>

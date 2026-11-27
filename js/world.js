@@ -1,0 +1,936 @@
+/* Velocity Vault — açık dünya: "Vault Şehri".
+   Saf mantık (Node'da test edilir): harita/yol ağı üretimi, serbest sürüş fiziği, statik ve araç-araç çarpışması
+   (race.js'in OBB + itme çözücüsü), trafik, yayalar, polis/aranma seviyesi, hız kameraları, sokak yarışları,
+   teslimat ve çekici görevleri, GPS rota bulma. Görselleştirme js/world3d.js içindedir.
+   Birimler metre ve saniye; x doğu, z güney (kuzey −z). */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./race.js"));
+  else root.VVWorld = factory(root.VVRace);
+})(typeof self !== "undefined" ? self : this, function (R) {
+  "use strict";
+
+  var HALF = 800, RING = 560, RC = 110, SEA_X = 600;
+  var GRID = [-280, -140, 0, 140, 280];
+  var SPEED = { highway: 25, avenue: 14, street: 12.5, industrial: 11, villa: 10, port: 9, runway: 0, access: 7 };
+  var SURF = { road: { grip: 1, top: 1 }, pave: { grip: 0.95, top: 0.9 }, grass: { grip: 0.72, top: 0.62 }, sand: { grip: 0.6, top: 0.5 } };
+
+  function rng(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function angDiff(a, b) { var d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
+  function hypot(x, z) { return Math.sqrt(x * x + z * z); }
+  function segDist(px, pz, ax, az, bx, bz) {
+    var dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz, t = l2 ? clamp(((px - ax) * dx + (pz - az) * dz) / l2, 0, 1) : 0;
+    var x = ax + dx * t, z = az + dz * t; return { d: hypot(px - x, pz - z), t: t, x: x, z: z };
+  }
+  function pointRectDist(px, pz, x, z, hx, hz) { var dx = Math.max(Math.abs(px - x) - hx, 0), dz = Math.max(Math.abs(pz - z) - hz, 0); return hypot(dx, dz); }
+  function segRectDist(ax, az, bx, bz, x, z, hx, hz) {
+    // kesişim (Liang–Barsky); yoksa uç noktalar ve köşeler arası en kısa mesafe
+    var t0 = 0, t1 = 1, dx = bx - ax, dz = bz - az, p = [-dx, dx, -dz, dz], q = [ax - (x - hx), (x + hx) - ax, az - (z - hz), (z + hz) - az], inside = true;
+    for (var i = 0; i < 4; i++) { if (p[i] === 0) { if (q[i] < 0) { inside = false; break; } } else { var r = q[i] / p[i]; if (p[i] < 0) { if (r > t1) { inside = false; break; } if (r > t0) t0 = r; } else { if (r < t0) { inside = false; break; } if (r < t1) t1 = r; } } }
+    if (inside && t0 <= t1) return 0;
+    var d = Math.min(pointRectDist(ax, az, x, z, hx, hz), pointRectDist(bx, bz, x, z, hx, hz));
+    [[x - hx, z - hz], [x + hx, z - hz], [x - hx, z + hz], [x + hx, z + hz]].forEach(function (c) { d = Math.min(d, segDist(c[0], c[1], ax, az, bx, bz).d); });
+    return d;
+  }
+
+  // ---------- Uzamsal ızgara ----------
+  function Grid(cell) { this.cell = cell; this.m = {}; this.stamp = 0; }
+  Grid.prototype.add = function (minx, minz, maxx, maxz, item) {
+    var c = this.cell, i0 = Math.floor(minx / c), i1 = Math.floor(maxx / c), j0 = Math.floor(minz / c), j1 = Math.floor(maxz / c);
+    for (var i = i0; i <= i1; i++) for (var j = j0; j <= j1; j++) { var k = i + "," + j; (this.m[k] = this.m[k] || []).push(item); }
+  };
+  Grid.prototype.query = function (x, z, r) {
+    var c = this.cell, out = [], st = ++this.stamp;
+    for (var i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++) for (var j = Math.floor((z - r) / c); j <= Math.floor((z + r) / c); j++) {
+      var l = this.m[i + "," + j]; if (!l) continue;
+      for (var k = 0; k < l.length; k++) { var it = l[k]; if (it._st !== st) { it._st = st; out.push(it); } }
+    }
+    return out;
+  };
+
+  // ---------- Şehir üretimi ----------
+  function buildCity(seed) {
+    var r = rng(seed || 20261114);
+    var W = { half: HALF, ring: RING, seaX: SEA_X, grid: GRID, nodes: [], nodeMap: {}, edges: [], roads: [], blocks: [], buildings: [], props: [], colliders: [], places: [], races: [], cams: [], loops: [], areas: [], port: { x0: 600, x1: 790, z0: 160, z1: 420 } };
+    function node(x, z) { x = Math.round(x); z = Math.round(z); var k = x + "," + z, n = W.nodeMap[k]; if (!n) { n = { id: W.nodes.length, x: x, z: z, edges: [] }; W.nodeMap[k] = n; W.nodes.push(n); } return n; }
+    function road(pts, w, kind, name, opts) {
+      opts = opts || {};
+      var rd = { id: W.roads.length, pts: pts.map(function (p) { return [Math.round(p[0]), Math.round(p[1])]; }), w: w, kind: kind, name: name, traffic: opts.traffic !== false && SPEED[kind] > 0, speed: opts.speed || SPEED[kind] };
+      W.roads.push(rd);
+      for (var i = 0; i < rd.pts.length - 1; i++) {
+        var a = node(rd.pts[i][0], rd.pts[i][1]), b = node(rd.pts[i + 1][0], rd.pts[i + 1][1]); if (a === b) continue;
+        var e = { id: W.edges.length, a: a.id, b: b.id, w: w, kind: kind, road: rd.id, name: name, len: hypot(b.x - a.x, b.z - a.z), traffic: rd.traffic, speed: rd.speed };
+        W.edges.push(e); a.edges.push(e.id); b.edges.push(e.id);
+      }
+      return rd;
+    }
+    function arc(cx, cz, rad, a0, a1, steps) { var out = []; for (var i = 0; i <= steps; i++) { var a = lerp(a0, a1, i / steps); out.push([cx + Math.cos(a) * rad, cz + Math.sin(a) * rad]); } return out; }
+    var D = Math.PI / 180, C = RING - RC;
+    // Çevre otoyolu (saat yönünde), bağlantı noktaları köşe olarak eklenir
+    var ring = [[-C, -RING], [-280, -RING], [0, -RING], [280, -RING], [C, -RING]]
+      .concat(arc(C, -C, RC, -90 * D, 0, 6).slice(1))
+      .concat([[RING, -280], [RING, 0], [RING, 280], [RING, C]].slice(0))
+      .concat(arc(C, C, RC, 0, 90 * D, 6).slice(1))
+      .concat([[280, RING], [0, RING], [-280, RING], [-C, RING]])
+      .concat(arc(-C, C, RC, 90 * D, 180 * D, 6).slice(1))
+      .concat([[-RING, 280], [-RING, 0], [-RING, -280], [-RING, -C]])
+      .concat(arc(-C, -C, RC, 180 * D, 270 * D, 6).slice(1));
+    road(ring, 20, "highway", "Sahil Çevre Otoyolu");
+    // Merkez ızgarası
+    GRID.forEach(function (g) {
+      var w = g === 0 ? 16 : 14, kind = g === 0 ? "avenue" : "street";
+      road(GRID.map(function (z) { return [g, z]; }), w, kind, g === 0 ? "Cumhuriyet Bulvarı" : "Cadde " + (GRID.indexOf(g) + 1));
+      road(GRID.map(function (x) { return [x, g]; }), w, kind, g === 0 ? "Sahil Bulvarı" : "Sokak " + (GRID.indexOf(g) + 1));
+    });
+    // Arterler
+    road([[0, -280], [0, -RING]], 16, "avenue", "Kuzey Arteri");
+    road([[0, 280], [0, 420], [0, RING]], 16, "avenue", "Güney Arteri");
+    road([[-280, 0], [-420, 0], [-RING, 0]], 16, "avenue", "Batı Arteri");
+    road([[280, 0], [RING, 0]], 16, "avenue", "Doğu Arteri");
+    // Sanayi
+    road([[-280, 280], [-280, 420], [-280, RING]], 12, "industrial", "Sanayi 1. Cadde");
+    road([[280, 280], [280, 420], [280, RING]], 12, "industrial", "Sanayi 2. Cadde");
+    road([[-280, 420], [-140, 420], [0, 420], [140, 420], [280, 420]], 12, "industrial", "Fabrikalar Yolu");
+    // Liman
+    road([[280, 280], [RING, 280]], 14, "street", "Liman Yolu");
+    road([[RING, 280], [700, 280]], 14, "port", "İskele");
+    road([[700, 190], [700, 280], [700, 400]], 12, "port", "Konteyner Hattı");
+    // Tepe (villalar): kıvrımlı yol
+    var tepe = [], A = [-280, -280], B = [-C, -RING], dx = B[0] - A[0], dz = B[1] - A[1], L = hypot(dx, dz), px = -dz / L, pz = dx / L;
+    for (var i = 0; i <= 14; i++) { var t = i / 14, off = Math.sin(t * Math.PI * 2) * 55; tepe.push([A[0] + dx * t + px * off, A[1] + dz * t + pz * off]); }
+    road(tepe, 10, "villa", "Tepe Yolu");
+    road([[-140, -280], [-150, -350], [-200, -410], [-280, -430], tepe[7]], 10, "villa", "Çam Yolu");
+    // Stadyum girişi ve havaalanı
+    road([[-420, 0], [-420, -80]], 12, "access", "Pist Girişi");
+    road([[280, -280], [280, -430]], 12, "street", "Havaalanı Yolu");
+    road([[40, -430], [280, -430], [480, -430]], 28, "runway", "Eski Havaalanı Pisti", { traffic: false });
+
+    // Kenar ızgarası (yol sorguları)
+    W.edgeGrid = new Grid(50);
+    W.edges.forEach(function (e) { var a = W.nodes[e.a], b = W.nodes[e.b], m = e.w / 2 + 2; W.edgeGrid.add(Math.min(a.x, b.x) - m, Math.min(a.z, b.z) - m, Math.max(a.x, b.x) + m, Math.max(a.z, b.z) + m, e); });
+    W.colGrid = new Grid(40);
+
+    function roadClear(x, z, hx, hz, margin) {
+      var near = W.edgeGrid.query(x, z, Math.max(hx, hz) + 30);
+      for (var i = 0; i < near.length; i++) { var e = near[i], a = W.nodes[e.a], b = W.nodes[e.b]; if (segRectDist(a.x, a.z, b.x, b.z, x, z, hx, hz) < e.w / 2 + margin) return false; }
+      return true;
+    }
+    W.reserved = [];
+    function free(x, z, hx, hz, margin) {
+      for (var q = 0; q < W.reserved.length; q++) { var rv = W.reserved[q]; if (Math.abs(rv.x - x) < rv.hx + hx + margin && Math.abs(rv.z - z) < rv.hz + hz + margin) return false; }
+      var near = W.colGrid.query(x, z, Math.max(hx, hz) + margin + 30);
+      for (var i = 0; i < near.length; i++) { var c = near[i]; if (Math.abs(c.x - x) < c.hx + hx + margin && Math.abs(c.z - z) < c.hz + hz + margin) return false; }
+      return true;
+    }
+    function collider(x, z, hx, hz, kind, extra) { var c = Object.assign({ id: W.colliders.length, x: x, z: z, hx: hx, hz: hz, kind: kind }, extra || {}); W.colliders.push(c); W.colGrid.add(x - hx, z - hz, x + hx, z + hz, c); return c; }
+    function building(x, z, w, d, h, kind, district, extra) {
+      var b = Object.assign({ id: W.buildings.length, x: x, z: z, w: w, d: d, h: h, kind: kind, district: district, tint: r() }, extra || {});
+      W.buildings.push(b); b.col = collider(x, z, w / 2, d / 2, "building"); return b;
+    }
+    function inSea(x, z) { return x > SEA_X - 2 && !(x < W.port.x1 && z > W.port.z0 && z < W.port.z1); }
+
+    // ---- Bloklar ----
+    function hw(g) { return g === 0 ? 8 : 7; }
+    var blocks = {};
+    for (var bi = 0; bi < 4; bi++) for (var bj = 0; bj < 4; bj++) {
+      var x0 = GRID[bi] + hw(GRID[bi]), x1 = GRID[bi + 1] - hw(GRID[bi + 1]), z0 = GRID[bj] + hw(GRID[bj]), z1 = GRID[bj + 1] - hw(GRID[bj + 1]);
+      var bl = { id: "m" + bi + bj, x0: x0, x1: x1, z0: z0, z1: z1, district: "merkez" };
+      W.blocks.push(bl); blocks[bi + "," + bj] = bl;
+      W.loops.push({ x0: x0 + 2, x1: x1 - 2, z0: z0 + 2, z1: z1 - 2 });
+    }
+    [[-280, 0, 280, 420, -280, 0], [0, 280, 280, 420, 0, 280], [-280, 0, 420, 560, -280, 0], [0, 280, 420, 560, 0, 280]].forEach(function (q, k) {
+      var x0 = q[0] + (q[0] === 0 ? 8 : 6), x1 = q[1] - (q[1] === 0 ? 8 : 6), z0 = q[2] + (q[2] === 280 ? 7 : 6), z1 = q[3] - (q[3] === 560 ? 10 : 6);
+      var bl = { id: "s" + k, x0: x0, x1: x1, z0: z0, z1: z1, district: "sanayi" }; W.blocks.push(bl); blocks["s" + k] = bl;
+    });
+
+    // ---- Özel mekânlar ----
+    function special(bl, side, along, w, d, h, place) {
+      // side: yolun bulunduğu kenar; along: o kenar boyunca merkez (0..1)
+      var fore = place.fore || 20, sw = 5, x, z, door, spawn, hd;
+      if (side === "n" || side === "s") {
+        x = lerp(bl.x0 + sw + w / 2, bl.x1 - sw - w / 2, along);
+        z = side === "n" ? bl.z0 + sw + fore + d / 2 : bl.z1 - sw - fore - d / 2;
+        door = [x, side === "n" ? z - d / 2 - 1.5 : z + d / 2 + 1.5]; hd = side === "n" ? -Math.PI / 2 : Math.PI / 2;
+        spawn = { x: x + w * 0.28, z: side === "n" ? bl.z0 + sw + fore * 0.5 : bl.z1 - sw - fore * 0.5, h: hd };
+      } else {
+        z = lerp(bl.z0 + sw + w / 2, bl.z1 - sw - w / 2, along);
+        x = side === "w" ? bl.x0 + sw + fore + d / 2 : bl.x1 - sw - fore - d / 2;
+        door = [side === "w" ? x - d / 2 - 1.5 : x + d / 2 + 1.5, z]; hd = side === "w" ? Math.PI : 0;
+        spawn = { x: side === "w" ? bl.x0 + sw + fore * 0.5 : bl.x1 - sw - fore * 0.5, z: z + w * 0.28, h: hd };
+        var t = w; w = d; d = t;
+      }
+      var b = building(x, z, w, d, h, place.kind || "shop", bl.district, { place: place.id, color: place.color, sign: place.name, face: side });
+      // ön avlu: başka bina girmesin
+      if (side === "n") W.reserved.push({ x: x, z: (bl.z0 + z - d / 2) / 2, hx: w / 2 + 4, hz: (z - d / 2 - bl.z0) / 2 });
+      else if (side === "s") W.reserved.push({ x: x, z: (bl.z1 + z + d / 2) / 2, hx: w / 2 + 4, hz: (bl.z1 - z - d / 2) / 2 });
+      else if (side === "w") W.reserved.push({ x: (bl.x0 + x - w / 2) / 2, z: z, hx: (x - w / 2 - bl.x0) / 2, hz: d / 2 + 4 });
+      else W.reserved.push({ x: (bl.x1 + x + w / 2) / 2, z: z, hx: (bl.x1 - x - w / 2) / 2, hz: d / 2 + 4 });
+      var pl = Object.assign({ x: door[0], z: door[1], radius: 4.5, spawn: spawn, building: b.id, face: side }, place);
+      W.places.push(pl); return pl;
+    }
+    special(blocks["0,3"], "n", 0.12, 36, 24, 9, { id: "garaj", type: "garaj", name: "Ev Garajı", icon: "🏠", color: "#c46a1a", kind: "garage", desc: "Araçlarını çıkar, günü bitir, garaj ekranını aç." });
+    special(blocks["0,3"], "n", 0.95, 22, 16, 7, { id: "kiralama", type: "kiralama", name: "Velocity Kiralama", icon: "🔑", color: "#2bb5a0", kind: "shop", fore: 22, desc: "Günlük araç kirala." });
+    special(blocks["3,0"], "s", 0.5, 34, 22, 7, { id: "yikama", type: "career", career: "yikama", name: "Köpük Oto Yıkama", icon: "🧽", color: "#1d6fd8", kind: "wash", desc: "Yıkama işleri: birinci şahıs süngerle." });
+    special(blocks["2,0"], "s", 0.3, 26, 20, 26, { id: "sofor", type: "career", career: "sofor", name: "Kurye ve Transfer Ofisi", icon: "🚖", color: "#f2c230", kind: "office", desc: "Şehir içi teslimat ve transfer görevleri." });
+    special(blocks["2,2"], "n", 0.5, 46, 26, 11, { id: "galeri", type: "career", career: "galeri", name: "Velocity Galeri", icon: "🏷️", color: "#c8102e", kind: "showroom", screen: "pazar", fore: 26, desc: "Araç pazarı, müzayede, satış işleri." });
+    special(blocks["1,2"], "e", 0.5, 30, 20, 14, { id: "ekspertiz", type: "career", career: "ekspertiz", name: "Net Ekspertiz", icon: "🔍", color: "#6a0dad", kind: "office", desc: "Kusur tespiti ve değerleme." });
+    special(blocks["3,3"], "n", 0.5, 50, 30, 16, { id: "muze", type: "screen", screen: "koleksiyon", name: "Otomobil Müzesi", icon: "🏛️", color: "#8c1c2b", kind: "museum", desc: "Koleksiyon setleri ve araç kataloğu." });
+    special(blocks.s0, "n", 0.3, 40, 26, 9, { id: "tamir", type: "career", career: "tamir", name: "Usta Tamirhane", icon: "🔧", color: "#b4121b", kind: "workshop", desc: "Tamir işleri; aracının hasarını onar." });
+    special(blocks.s1, "n", 0.15, 34, 24, 9, { id: "boya", type: "career", career: "boya", name: "Renk Boyahane", icon: "🎨", color: "#e07b00", kind: "workshop", desc: "Boya ve kaporta işleri." });
+    special(blocks.s1, "n", 0.85, 34, 24, 10, { id: "tuning", type: "career", career: "tuning", name: "Turbo Garaj · Dyno", icon: "⚙️", color: "#101418", kind: "workshop", screen: "modifiye", desc: "Dyno işleri ve modifiye merkezi." });
+    special(blocks.s2, "n", 0.3, 40, 26, 8, { id: "cekici", type: "career", career: "cekici", name: "Çekici Deposu", icon: "🚛", color: "#5b6670", kind: "depot", fore: 28, desc: "Yolda kalanları çek, depoya getir." });
+    // Stadyum (Vault Circuit) ve havaalanı
+    building(-420, -170, 170, 130, 22, "stadium", "bati", { place: "circuit", sign: "VAULT CIRCUIT", color: "#c46a1a" });
+    W.reserved.push({ x: -420, z: -80, hx: 34, hz: 26 });
+    W.places.push({ id: "circuit", type: "screen", screen: "etkinlik", name: "Vault Circuit", icon: "🏁", color: "#c46a1a", x: -420, z: -96, radius: 6, desc: "Pist yarışları, madalyalar, test pilotu işleri.", spawn: { x: -428, z: -60, h: Math.PI / 2 } });
+    [[150, -470], [250, -470], [350, -470]].forEach(function (q, k) { building(q[0], q[1], 60, 34, 14, "hangar", "havaalani", { sign: k === 1 ? "HANGAR 2" : null }); });
+
+    // ---- Merkez blokları: genel doldurma ----
+    function fillBlock(bl, kind) {
+      var sw = 5, nx = 3, nz = 3, lw = (bl.x1 - bl.x0 - 2 * sw) / nx, ld = (bl.z1 - bl.z0 - 2 * sw) / nz;
+      for (var i = 0; i < nx; i++) for (var j = 0; j < nz; j++) {
+        var cx = bl.x0 + sw + lw * (i + 0.5), cz = bl.z0 + sw + ld * (j + 0.5);
+        if (kind === "merkez" && r() < 0.12) continue; // meydan / otopark boşluğu
+        var w = lw * (0.62 + r() * 0.3), d = ld * (0.62 + r() * 0.3);
+        if (kind === "sanayi") { w = lw * (0.7 + r() * 0.25); d = ld * (0.55 + r() * 0.3); }
+        if (!free(cx, cz, w / 2, d / 2, 2) || !roadClear(cx, cz, w / 2, d / 2, 3)) continue;
+        var dist = hypot(cx, cz), h = kind === "sanayi" ? 8 + r() * 7 : 14 + Math.max(0, 1 - dist / 420) * (50 + r() * 45) + r() * 10;
+        var bk = kind === "sanayi" ? "warehouse" : (h > 45 ? "tower" : r() < 0.5 ? "office" : "apartment");
+        building(cx, cz, w, d, h, bk, bl.district);
+      }
+    }
+    W.blocks.forEach(function (bl) { if (bl.id === "m11") return; fillBlock(bl, bl.district); });
+    // Park
+    var park = blocks["1,1"]; park.park = true;
+    for (var tp = 0; tp < 46; tp++) { var tx = lerp(park.x0 + 8, park.x1 - 8, r()), tz = lerp(park.z0 + 8, park.z1 - 8, r()); if (hypot(tx - (park.x0 + park.x1) / 2, tz - (park.z0 + park.z1) / 2) < 16) continue; W.props.push({ type: "tree", x: tx, z: tz, s: 0.8 + r() * 0.6 }); collider(tx, tz, 0.4, 0.4, "tree"); }
+    W.props.push({ type: "fountain", x: (park.x0 + park.x1) / 2, z: (park.z0 + park.z1) / 2 }); collider((park.x0 + park.x1) / 2, (park.z0 + park.z1) / 2, 5, 5, "fountain");
+
+    // ---- Serbest alan doldurma ----
+    function fillArea(x0, x1, z0, z1, n, wr, dr, hr, kind, district, margin) {
+      var placed = 0, tries = 0;
+      while (placed < n && tries < n * 40) {
+        tries++;
+        var w = lerp(wr[0], wr[1], r()), d = lerp(dr[0], dr[1], r()), x = lerp(x0, x1, r()), z = lerp(z0, z1, r());
+        if (inSea(x + w / 2, z) || !free(x, z, w / 2, d / 2, 4) || !roadClear(x, z, w / 2, d / 2, margin)) continue;
+        if (Math.abs(x) > RING - 15 || Math.abs(z) > RING - 15) { if (Math.abs(x) < RING + 20 && Math.abs(z) < RING + 20) continue; }
+        building(x, z, w, d, lerp(hr[0], hr[1], r()), kind, district); placed++;
+      }
+    }
+    fillArea(-545, -300, -280, 280, 34, [16, 30], [14, 26], [8, 22], "apartment", "bati", 6);
+    fillArea(300, 545, -280, 270, 26, [18, 32], [16, 28], [12, 40], "hotel", "sahil", 6);
+    fillArea(300, 545, 300, 545, 12, [24, 44], [18, 32], [8, 13], "warehouse", "liman", 6);
+    fillArea(-545, -300, 300, 545, 12, [24, 44], [18, 32], [8, 13], "warehouse", "sanayi", 6);
+    fillArea(30, 545, -545, -300, 6, [20, 30], [16, 22], [6, 10], "hangar", "havaalani", 8);
+    // Villalar: tepe ve çam yolları çevresi
+    var villaRoads = W.roads.filter(function (rd) { return rd.kind === "villa"; });
+    var vplaced = 0, vtries = 0;
+    while (vplaced < 46 && vtries < 3000) {
+      vtries++;
+      var vr = villaRoads[Math.floor(r() * villaRoads.length)], k2 = Math.floor(r() * (vr.pts.length - 1)), p0 = vr.pts[k2], p1 = vr.pts[k2 + 1], tt = r();
+      var bx = lerp(p0[0], p1[0], tt), bz = lerp(p0[1], p1[1], tt), ex = p1[0] - p0[0], ez = p1[1] - p0[1], el = hypot(ex, ez) || 1, side = r() < 0.5 ? -1 : 1, off = 16 + r() * 14;
+      var vx = bx + (-ez / el) * off * side, vz = bz + (ex / el) * off * side, vw = 10 + r() * 6, vd = 9 + r() * 5;
+      if (!free(vx, vz, vw / 2, vd / 2, 5) || !roadClear(vx, vz, vw / 2, vd / 2, 6) || Math.abs(vx) > RING - 25 || Math.abs(vz) > RING - 25) continue;
+      building(vx, vz, vw, vd, 6 + r() * 3, "villa", "tepe", { roofColor: ["#8c3b2b", "#4a4e57", "#6b4a2f"][Math.floor(r() * 3)] }); vplaced++;
+    }
+    // Liman: konteyner yığınları ve vinçler
+    var cols = ["#c8102e", "#1d4ed8", "#f2c230", "#2bb5a0", "#e07b00", "#8c1c2b", "#0b5d3b"];
+    for (var cx2 = 0; cx2 < 6; cx2++) for (var cz2 = 0; cz2 < 4; cz2++) {
+      var ctx2 = 618 + cx2 * 13, ctz = cz2 < 2 ? 200 + cz2 * 28 : 310 + (cz2 - 2) * 28;
+      if (Math.abs(ctx2 - 700) < 12) continue;
+      var stack = 1 + Math.floor(r() * 3);
+      W.props.push({ type: "container", x: ctx2, z: ctz, stack: stack, color: cols[Math.floor(r() * cols.length)], rot: 0 });
+      collider(ctx2, ctz, 1.3, 6.2, "container");
+    }
+    [[775, 220], [775, 300], [775, 380]].forEach(function (q) { W.props.push({ type: "crane", x: q[0], z: q[1] }); [[-6, -6], [6, -6], [-6, 6], [6, 6]].forEach(function (o) { collider(q[0] + o[0], q[1] + o[1], 0.6, 0.6, "crane"); }); });
+    // Deniz duvarı ve dünya sınırı
+    collider(SEA_X + 1, -480, 1, 320, "seawall"); collider(SEA_X + 1, 610, 1, 190, "seawall");
+    collider(695, W.port.z0 - 1, 95, 1, "seawall"); collider(695, W.port.z1 + 1, 95, 1, "seawall"); collider(W.port.x1 + 1, 290, 1, 130, "seawall");
+    collider(0, -HALF - 5, HALF, 5, "bound"); collider(0, HALF + 5, HALF, 5, "bound"); collider(-HALF - 5, 0, 5, HALF, "bound");
+    // Orman bandı (çevre otoyolu dışı) ve kumsal
+    var trees = 0, tt2 = 0;
+    while (trees < 460 && tt2 < 6000) {
+      tt2++;
+      var fx = lerp(-HALF + 10, HALF - 10, r()), fz = lerp(-HALF + 10, HALF - 10, r());
+      var outside = Math.abs(fx) > RING + 22 || Math.abs(fz) > RING + 22;
+      var villaZone = fx < -150 && fz < -290 && fx > -RING + 20 && fz > -RING + 20;
+      if (!(outside || (villaZone && r() < 0.5))) continue;
+      if (fx > SEA_X - 30) continue;
+      if (!roadClear(fx, fz, 0.5, 0.5, 4) || !free(fx, fz, 0.5, 0.5, 2)) continue;
+      W.props.push({ type: outside && fz < 0 ? "pine" : "tree", x: fx, z: fz, s: 0.8 + r() * 0.8 }); collider(fx, fz, 0.45, 0.45, "tree"); trees++;
+    }
+    // Sokak lambaları (kırılabilir) ve hız kameraları
+    W.edges.forEach(function (e) {
+      if (e.kind === "runway" || e.kind === "port") return;
+      var a = W.nodes[e.a], b = W.nodes[e.b], dx3 = (b.x - a.x) / e.len, dz3 = (b.z - a.z) / e.len, step = e.kind === "highway" ? 48 : 36;
+      for (var s = 18; s < e.len - 12; s += step) {
+        var side2 = (Math.floor(s / step) % 2) ? 1 : -1, off2 = e.w / 2 + 1.6;
+        var lx = a.x + dx3 * s - dz3 * off2 * side2, lz = a.z + dz3 * s + dx3 * off2 * side2;
+        if (inSea(lx, lz) || !roadClear(lx, lz, 0.3, 0.3, 0.6)) continue;
+        if (!free(lx, lz, 0.3, 0.3, 1)) continue;
+        var lamp = { type: "lamp", x: lx, z: lz, h: Math.atan2(dx3 * side2, -dz3 * side2) };
+        W.props.push(lamp); lamp.col = collider(lx, lz, 0.25, 0.25, "lamp", { breakable: true, prop: W.props.length - 1 });
+      }
+    });
+    W.cams = [{ x: RING + 12, z: -200, limit: 25, road: "Sahil Çevre Otoyolu" }, { x: -RING - 12, z: 200, limit: 25, road: "Sahil Çevre Otoyolu" }, { x: 9, z: -70, limit: 14, road: "Cumhuriyet Bulvarı" }, { x: -200, z: 9, limit: 12.5, road: "Sahil Bulvarı" }];
+    W.cams.forEach(function (c) { W.props.push({ type: "speedcam", x: c.x, z: c.z }); collider(c.x, c.z, 0.3, 0.3, "cam"); });
+    W.areas = [
+      { id: "merkez", name: "Merkez", x0: -280, x1: 280, z0: -280, z1: 280 }, { id: "sanayi", name: "Sanayi", x0: -RING, x1: 280, z0: 280, z1: RING },
+      { id: "liman", name: "Liman", x0: 280, x1: 800, z0: 150, z1: RING }, { id: "sahil", name: "Sahil", x0: 280, x1: 800, z0: -280, z1: 150 },
+      { id: "tepe", name: "Tepe Villaları", x0: -RING, x1: 0, z0: -RING, z1: -280 }, { id: "havaalani", name: "Eski Havaalanı", x0: 0, x1: RING, z0: -RING, z1: -280 },
+      { id: "bati", name: "Batı Yakası", x0: -RING, x1: -280, z0: -280, z1: 280 }
+    ];
+
+    // ---- Girilebilir binalar: market, kafe, giyim, banka (merkezdeki binaların sokağa bakan cephesinde kapı) ----
+    var DOORS = [["market", "Köşe Market", "🛒", "#2bb5a0"], ["kafe", "Kahve Durağı", "☕", "#8c5a34"], ["giyim", "Moda Butik", "👕", "#b46cff"], ["market", "Mavi Market", "🛒", "#1d4ed8"], ["banka", "Vault Bankası", "🏦", "#c9a66b"],
+      ["kafe", "Simit Kafe", "☕", "#e07b00"], ["market", "Gece Bakkalı", "🛒", "#0b5d3b"], ["giyim", "Sokak Stili", "👕", "#ff3d6e"], ["market", "Pazar Market", "🛒", "#c8102e"], ["kafe", "Çay Ocağı", "☕", "#6b4a2f"]];
+    var cands = W.buildings.filter(function (b) { return b.district === "merkez" && !b.place && ["office", "apartment", "hotel", "tower"].indexOf(b.kind) >= 0 && b.w > 18 && b.d > 18; });
+    cands.sort(function (a, b) { return ((a.id * 2654435761) >>> 0) % 1000 - ((b.id * 2654435761) >>> 0) % 1000; });
+    var doorN = 0;
+    for (var di = 0; di < cands.length && doorN < DOORS.length; di++) {
+      var bd = cands[di], blk = W.blocks.find(function (q) { return bd.x > q.x0 && bd.x < q.x1 && bd.z > q.z0 && bd.z < q.z1; }); if (!blk) continue;
+      var gaps = [["n", bd.z - bd.d / 2 - blk.z0], ["s", blk.z1 - (bd.z + bd.d / 2)], ["w", bd.x - bd.w / 2 - blk.x0], ["e", blk.x1 - (bd.x + bd.w / 2)]].sort(function (a, b) { return a[1] - b[1]; });
+      var fc = gaps[0][0], nrm = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[fc], hx = bd.w / 2, hz = bd.d / 2;
+      var dx = bd.x + nrm[0] * (hx + 1.1), dz = bd.z + nrm[1] * (hz + 1.1);
+      if (W.places.some(function (pl) { return hypot(pl.x - dx, pl.z - dz) < 45; })) continue;
+      var D2 = DOORS[doorN++];
+      W.places.push({ id: "ic_" + doorN, type: "interior", interior: D2[0], name: D2[1], icon: D2[2], color: D2[3], x: dx, z: dz, radius: 2.4, building: bd.id, face: fc, out: Math.atan2(nrm[1], nrm[0]),
+        desc: { market: "İçeri gir: atıştırmalık, tamir kiti, nitro… Kasada dikkat!", kafe: "Kahve iç, zamanı uzat. Kasada fırsat var.", giyim: "Karakterinin kıyafetini değiştir.", banka: "Paranı yatır: polis cezası bankadaki paraya dokunamaz." }[D2[0]] });
+      bd.door = { face: fc, x: dx, z: dz, color: D2[3], name: D2[1], icon: D2[2] };
+    }
+    // Hurdacı: çalıntı araç alıcısı (limanda, konteynerlerin arkasında)
+    W.places.push({ id: "hurdaci", type: "chop", name: "Hurdacı Rıza", icon: "🔩", color: "#5b6670", x: 655, z: 400, radius: 7, desc: "Sorgusuz araç alır. Çalıntı aracı getir, nakit al." });
+
+    // ---- Sokak yarışları ----
+    function rdef(id, name, waypoints, laps, opponents, fee, prize, desc, extra) { var d = Object.assign({ id: id, name: name, waypoints: waypoints, laps: laps, opponents: opponents, fee: fee, prize: prize, desc: desc }, extra || {}); d.path = racePath(W, d); W.races.push(d); W.places.push({ id: "yaris_" + id, type: "race", race: id, name: name, icon: "🏁", color: "#ff3d6e", x: d.path.pts[0].x, z: d.path.pts[0].z, radius: 9, desc: desc }); return d; }
+    W.nodeAt = function (x, z) { return W.nodeMap[Math.round(x) + "," + Math.round(z)]; };
+    // Trafik ışıkları: merkezdeki dört yollu kavşaklar
+    W.signals = W.nodes.filter(function (n) { return n.edges.length >= 4 && Math.abs(n.x) <= 280 && Math.abs(n.z) <= 280; }).map(function (n) { n.signal = { off: (n.id * 7) % 24 }; return n.id; });
+    rdef("merkez", "Merkez Turu", [[-140, -140], [140, -140], [140, 140], [-140, 140]], 2, 3, 500, 3200, "Merkez ızgarasında 2 tur; dar köşeler, trafik.");
+    rdef("sahil", "Sahil Otoyolu", [[RING, 0], [RING, 280], [280, RING], [0, RING], [-280, RING], [-RING, 280], [-RING, 0], [-RING, -280], [-280, -RING], [0, -RING], [280, -RING], [RING, -280]], 1, 3, 1000, 6500, "Çevre otoyolunda tam tur; yüksek hız.", { loop: true });
+    rdef("tepe", "Tepe Tırmanışı", [[-280, -280], [-C, -RING], [-RING, -280], [-RING, 0]], 1, 3, 800, 4800, "Kıvrımlı villa yolundan otoyola iniş.", { sprint: true });
+    rdef("liman", "Liman Sprint", [[280, 0], [280, 280], [RING, 280], [700, 280], [700, 400]], 1, 3, 600, 3600, "Bulvardan iskeleye.", { sprint: true });
+    rdef("drag", "Havaalanı Drag · 402 m", [[60, -430], [462, -430]], 1, 1, 300, 1900, "Düz pist, kalkış ve vites.", { sprint: true, drag: true });
+    return W;
+  }
+
+  // ---------- Yol sorguları ----------
+  function nearestEdge(W, x, z, maxR) {
+    var near = W.edgeGrid.query(x, z, maxR || 60), best = null;
+    if (!near.length) near = W.edges;
+    for (var i = 0; i < near.length; i++) { var e = near[i], a = W.nodes[e.a], b = W.nodes[e.b], sd = segDist(x, z, a.x, a.z, b.x, b.z); if (!best || sd.d < best.d) best = { edge: e, d: sd.d, t: sd.t, x: sd.x, z: sd.z }; }
+    return best;
+  }
+  function surfaceAt(W, x, z) {
+    var near = W.edgeGrid.query(x, z, 2);
+    for (var i = 0; i < near.length; i++) { var e = near[i], a = W.nodes[e.a], b = W.nodes[e.b]; if (segDist(x, z, a.x, a.z, b.x, b.z).d < e.w / 2 + 0.6) return "road"; }
+    var p = W.port; if (x > p.x0 - 2 && x < p.x1 && z > p.z0 && z < p.z1) return "pave";
+    for (var k = 0; k < W.blocks.length; k++) { var bl = W.blocks[k]; if (x > bl.x0 && x < bl.x1 && z > bl.z0 && z < bl.z1) return bl.park ? "grass" : "pave"; }
+    if (x > SEA_X - 28) return "sand";
+    return "grass";
+  }
+  // Işık evresi: 24 sn döngü — doğu-batı yeşil 10 sn, sarı 2, kuzey-güney yeşil 10, sarı 2
+  function signalState(node, t) {
+    if (!node || !node.signal) return null;
+    var c = ((t + node.signal.off) % 24 + 24) % 24;
+    return { ew: c < 10 ? "g" : c < 12 ? "y" : "r", ns: c < 12 ? "r" : c < 22 ? "g" : "y" };
+  }
+  function areaAt(W, x, z) { for (var i = 0; i < W.areas.length; i++) { var a = W.areas[i]; if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1) return a; } return Math.abs(x) > RING || Math.abs(z) > RING ? { id: "kir", name: "Şehir dışı" } : { id: "sehir", name: "Vault Şehri" }; }
+
+  // ---------- Rota (GPS) ----------
+  function dijkstra(W, sources) {
+    var n = W.nodes.length, dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), done = new Uint8Array(n), open = [];
+    sources.forEach(function (s) { if (s.cost < dist[s.id]) { dist[s.id] = s.cost; open.push(s.id); } });
+    while (open.length) {
+      var bi = 0; for (var i = 1; i < open.length; i++) if (dist[open[i]] < dist[open[bi]]) bi = i;
+      var u = open.splice(bi, 1)[0]; if (done[u]) continue; done[u] = 1;
+      var nd = W.nodes[u];
+      for (var k = 0; k < nd.edges.length; k++) { var e = W.edges[nd.edges[k]], v = e.a === u ? e.b : e.a, c = dist[u] + e.len * (e.kind === "runway" ? 3 : 1); if (c < dist[v]) { dist[v] = c; prev[v] = u; open.push(v); } }
+    }
+    return { dist: dist, prev: prev };
+  }
+  function route(W, fx, fz, tx, tz) {
+    var s = nearestEdge(W, fx, fz), t = nearestEdge(W, tx, tz);
+    if (!s || !t) return { pts: [{ x: fx, z: fz }, { x: tx, z: tz }], len: hypot(tx - fx, tz - fz) };
+    var se = s.edge, te = t.edge, sa = W.nodes[se.a], sb = W.nodes[se.b], ta = W.nodes[te.a], tb = W.nodes[te.b];
+    var pts = [{ x: fx, z: fz }, { x: s.x, z: s.z }];
+    if (se === te) { pts.push({ x: t.x, z: t.z }, { x: tx, z: tz }); return finish(pts); }
+    var dj = dijkstra(W, [{ id: sa.id, cost: hypot(s.x - sa.x, s.z - sa.z) }, { id: sb.id, cost: hypot(s.x - sb.x, s.z - sb.z) }]);
+    var ca = dj.dist[ta.id] + hypot(t.x - ta.x, t.z - ta.z), cb = dj.dist[tb.id] + hypot(t.x - tb.x, t.z - tb.z), end = ca <= cb ? ta.id : tb.id;
+    var chain = []; for (var u = end; u !== -1; u = dj.prev[u]) chain.unshift(u);
+    chain.forEach(function (id) { pts.push({ x: W.nodes[id].x, z: W.nodes[id].z }); });
+    pts.push({ x: t.x, z: t.z }, { x: tx, z: tz });
+    return finish(pts);
+    function finish(p) { var out = [p[0]], len = 0; for (var i = 1; i < p.length; i++) { var d = hypot(p[i].x - out[out.length - 1].x, p[i].z - out[out.length - 1].z); if (d > 0.5) { out.push(p[i]); len += d; } } return { pts: out, len: len }; }
+  }
+  function resample(pts, step, closed) {
+    var src = pts.slice(); if (closed) src.push(pts[0]);
+    var out = [], acc = 0; out.push({ x: src[0].x, z: src[0].z, s: 0 });
+    for (var i = 1; i < src.length; i++) {
+      var a = src[i - 1], b = src[i], L = hypot(b.x - a.x, b.z - a.z); if (L < 1e-6) continue;
+      var d = step - (acc % step || 0); if (acc % step === 0) d = step;
+      var pos = 0, startAcc = acc;
+      while (pos + d <= L + 1e-9) { pos += d; out.push({ x: a.x + (b.x - a.x) * pos / L, z: a.z + (b.z - a.z) * pos / L, s: startAcc + pos }); d = step; }
+      acc = startAcc + L;
+    }
+    var last = src[src.length - 1], lp = out[out.length - 1];
+    if (!closed && hypot(last.x - lp.x, last.z - lp.z) > 0.5) out.push({ x: last.x, z: last.z, s: acc });
+    if (closed && hypot(out[0].x - lp.x, out[0].z - lp.z) < step * 0.5) out.pop();
+    var n = out.length;
+    for (var k = 0; k < n; k++) {
+      var p0 = out[closed ? (k - 1 + n) % n : Math.max(0, k - 1)], p1 = out[closed ? (k + 1) % n : Math.min(n - 1, k + 1)];
+      out[k].heading = Math.atan2(p1.z - p0.z, p1.x - p0.x);
+    }
+    for (var c = 0; c < n; c++) {
+      var h0 = out[closed ? (c - 2 + n) % n : Math.max(0, c - 2)].heading, h1 = out[closed ? (c + 2) % n : Math.min(n - 1, c + 2)].heading;
+      out[c].curv = angDiff(h0, h1) / (4 * step);
+    }
+    return { pts: out, len: acc, closed: !!closed, step: step };
+  }
+  function racePath(W, d) {
+    var pts = [];
+    for (var i = 0; i < d.waypoints.length - (d.laps > 1 || d.loop ? 0 : 1); i++) {
+      var a = d.waypoints[i], b = d.waypoints[(i + 1) % d.waypoints.length], rt = route(W, a[0], a[1], b[0], b[1]);
+      rt.pts.forEach(function (p, k) { if (k === 0 && pts.length) return; pts.push(p); });
+    }
+    var closed = d.laps > 1 || !!d.loop;
+    if (closed && pts.length > 2 && hypot(pts[0].x - pts[pts.length - 1].x, pts[0].z - pts[pts.length - 1].z) < 1) pts.pop();
+    return resample(pts, 2.5, closed);
+  }
+
+  // ---------- Statik gövdeler (race.js çözücüsü için sonsuz kütle) ----------
+  function staticBody(col) {
+    if (!col._body) col._body = { id: "s" + col.id, x: col.x, z: col.z, heading: 0, p: { length: col.hx * 2, widthM: col.hz * 2, mass: 1e7 }, vx: 0, vz: 0, yaw: 0, speed: 0, slip: 0, touch: {}, damage: 0, damageFront: 0, damageRear: 0, crashes: 0, isStatic: true };
+    var b = col._body; b.x = col.x; b.z = col.z; b.vx = b.vz = b.yaw = b.speed = b.slip = 0; b.heading = 0; return b;
+  }
+
+  // ---------- Araç ----------
+  function makeVehicle(id, p, x, z, heading, extra) {
+    var v = { id: id, p: Object.assign({}, p), baseP: Object.assign({}, p), x: x, z: z, y: 0, heading: heading, speed: 0, vx: 0, vz: 0, slip: 0, yaw: 0, steer: 0, throttle: 0, brake: 0, handbrake: false,
+      nitro: p.nitroMax, nitroOn: false, damage: 0, damageFront: 0, damageRear: 0, crashes: 0, touch: {}, lastCrash: -9, hbTime: 0, offTime: 0, ai: null, driven: false, enterable: false, rpm: 0, gear: 1 };
+    return Object.assign(v, extra || {});
+  }
+  function stepVehicle(W, c, input, dt, ctx) {
+    var p = c.p, sk = surfaceAt(W, c.x, c.z), surf = SURF[sk]; c.surface = sk;
+    var g = surf.grip * p.grip, dmg = (c.damage || 0) / 100;
+    if (input) {
+      c.throttle = clamp(input.throttle || 0, 0, 1); c.brake = clamp(input.brake || 0, 0, 1); c.steer = clamp(input.steer || 0, -1, 1);
+      c.handbrake = !!input.handbrake; c.nitroOn = !!input.nitro && c.nitro > 0 && c.throttle > 0 && c.speed > 2;
+    }
+    var topSpeed = p.topSpeed * (c.nitroOn ? 1.18 : 1) * surf.top * (1 - 0.18 * dmg) * (c.speedCap || 1);
+    var drag = 0.0018 * c.speed * c.speed + 0.25, acc = 0;
+    if (c.throttle > 0 && c.speed > -0.5) acc = c.throttle * p.accel * (1 - 0.22 * dmg) * (c.nitroOn ? 1.35 : 1) * (1 - Math.pow(Math.max(0, c.speed) / Math.max(1, topSpeed), 2) * 0.85);
+    if (c.brake > 0) { // durunca fren = geri vites (yalnızca izin verilirse; yapay zekâ durmak için "tutar")
+      if (c.speed > 0.5) acc -= c.brake * p.brake;
+      else if (input && input.allowReverse) acc -= c.brake * p.accel * 0.45;
+      else c.speed *= Math.pow(0.02, dt);
+    }
+    if (c.handbrake) { acc -= Math.sign(c.speed) * 4; c.hbTime += Math.abs(c.speed) > 3 ? dt : 0; }
+    acc -= Math.sign(c.speed) * drag * (Math.abs(c.speed) > 0.05 ? 1 : 0);
+    var prev = c.speed; c.speed += acc * dt;
+    if (!c.throttle && !c.brake && Math.abs(c.speed) < 0.4) c.speed *= 0.8;
+    if (prev > 0 && c.speed < 0 && c.brake > 0 && prev > 0.5) c.speed = 0; // önce dur, sonra geri
+    c.speed = clamp(c.speed, -9, topSpeed * 1.02);
+    if (c.nitroOn) c.nitro = Math.max(0, c.nitro - dt); else c.nitro = Math.min(p.nitroMax, c.nitro + dt * 0.1);
+    // Dönüş: hızla ölçeklenir (durağan araç yerinde dönmez), tutunma sınırı aşılınca kayma
+    var as = Math.abs(c.speed), sf = clamp(as / 5, 0, 1) * (1 - 0.3 * clamp((as - 20) / 30, 0, 1));
+    var wantRate = p.turn * (1 - 0.12 * dmg) * c.steer * sf * (c.speed < 0 ? -1 : 1);
+    var maxRate = (g * 9.8 * 2.2) / Math.max(4, as) * (c.handbrake ? 1.45 : 1), excess = 0;
+    if (Math.abs(wantRate) > maxRate) { excess = (Math.abs(wantRate) - maxRate) * Math.sign(wantRate); wantRate = maxRate * Math.sign(wantRate); }
+    c.heading += wantRate * dt;
+    if (c.yaw) { c.heading += c.yaw * dt; c.yaw *= Math.pow(0.04, dt * g); if (Math.abs(c.yaw) < 0.02) c.yaw = 0; }
+    var wantSlip = c.handbrake ? p.driftEase * 1.2 * Math.min(1, as / 20) : 0;
+    if (excess) wantSlip = Math.max(wantSlip, Math.min(1.2, Math.abs(excess) * 0.5) * p.driftEase);
+    c.slip = lerp(c.slip, wantSlip * -Math.sign(c.steer || 1) * Math.min(1, as / 25), 1 - Math.pow(0.001, dt * (c.handbrake ? 0.8 : 2.0)));
+    if ((c.handbrake || excess) && as > 1) c.speed *= 1 - dt * (c.handbrake ? 0.35 : 0.12);
+    var fx = Math.cos(c.heading), fz = Math.sin(c.heading), vx = fx * c.speed - fz * c.slip * 7, vz = fz * c.speed + fx * c.slip * 7;
+    var k = 1 - Math.pow(0.001, dt * g * (c.handbrake ? 1.2 : 3.2));
+    c.vx = lerp(c.vx, vx, k); c.vz = lerp(c.vz, vz, k);
+    c.x += c.vx * dt; c.z += c.vz * dt;
+    if ((sk === "grass" || sk === "sand") && as > 3) c.offTime += dt;
+    // motor devri (ses ve gösterge): 6 vitesli basit model
+    var ratio = clamp(Math.max(0, c.speed) / Math.max(10, p.topSpeed), 0, 1), gear = Math.min(6, 1 + Math.floor(ratio * 6.2));
+    c.gear = c.speed < -0.3 ? -1 : gear; c.rpm = c.speed < -0.3 ? 0.3 + as / 9 * 0.5 : clamp(0.18 + (ratio * 6.2 - (gear - 1)) * 0.78 + c.throttle * 0.06, 0.15, 1);
+    collideStatic(W, c, ctx);
+  }
+  function collideStatic(W, c, ctx) {
+    var near = W.colGrid.query(c.x, c.z, Math.max(6, c.p.length));
+    for (var i = 0; i < near.length; i++) {
+      var col = near[i]; if (col.broken) continue;
+      var s = staticBody(col), hit = R.obbHit(c, s); if (!hit) continue;
+      if (col.breakable) {
+        var vn = Math.abs(c.vx * hit.nx + c.vz * hit.nz);
+        if (vn > 2.5) {
+          col.broken = true; col.brokenT = ctx.t; col.fallDir = Math.atan2(c.vz, c.vx);
+          c.speed *= 0.9; c.vx *= 0.9; c.vz *= 0.9; c.damage = Math.min(100, c.damage + 1.5); c.damageFront = Math.min(100, c.damageFront + 1.5);
+          ctx.events.push({ t: ctx.t, type: "prop", car: c.id, prop: col.prop, kind: col.kind, x: col.x, z: col.z, mag: vn });
+          continue;
+        }
+      }
+      var n0 = ctx.events.length;
+      R.resolvePair(ctx, c, s, hit);
+      for (var k = ctx.events.length - 1; k >= n0; k--) {
+        var ev = ctx.events[k];
+        if (ev.car === s.id || ev.type === "bump") ctx.events.splice(k, 1);
+        else if (ev.car === c.id) { ev.type = "wall"; ev.what = col.kind; }
+      }
+      staticBody(col);
+    }
+  }
+  function collideVehicles(list, ctx) {
+    for (var i = 0; i < list.length; i++) for (var j = i + 1; j < list.length; j++) {
+      var a = list[i], b = list[j]; if (a.ghost || b.ghost || a.towedBy || b.towedBy || (a.remote && b.remote)) continue;
+      if (Math.abs(a.x - b.x) > 12 || Math.abs(a.z - b.z) > 12) continue;
+      var hit = R.obbHit(a, b); if (hit) R.resolvePair(ctx, a, b, hit);
+    }
+  }
+
+  // ---------- Yol takibi (trafik, yarışçı, polis ortak) ----------
+  function pursue(c, tx, tz) {
+    var want = Math.atan2(tz - c.z, tx - c.x), d = angDiff(c.heading, want), v = Math.abs(c.speed);
+    return { steer: clamp(d * (2.2 / (1 + v * 0.06)), -1, 1), ang: d };
+  }
+  function laneOf(W, e, dir) { // şerit uç noktaları (sağdan gidiş)
+    var a = W.nodes[dir > 0 ? e.a : e.b], b = W.nodes[dir > 0 ? e.b : e.a], dx = (b.x - a.x) / e.len, dz = (b.z - a.z) / e.len, off = e.w / 4;
+    return { ax: a.x - dz * off, az: a.z + dx * off, bx: b.x - dz * off, bz: b.z + dx * off, dx: dx, dz: dz, to: dir > 0 ? e.b : e.a, from: dir > 0 ? e.a : e.b };
+  }
+  function pickNext(W, S, e, toNode, r) {
+    var nd = W.nodes[toNode], from = W.nodes[e.a === toNode ? e.b : e.a], hin = Math.atan2(nd.z - from.z, nd.x - from.x), opts = [];
+    nd.edges.forEach(function (id) {
+      if (id === e.id) return; var ne = W.edges[id]; if (!ne.traffic) return;
+      var other = W.nodes[ne.a === toNode ? ne.b : ne.a], hout = Math.atan2(other.z - nd.z, other.x - nd.x), turn = Math.abs(angDiff(hin, hout));
+      opts.push({ e: ne, dir: ne.a === toNode ? 1 : -1, w: turn < 0.4 ? 3 : 1 });
+    });
+    if (!opts.length) return { e: e, dir: e.a === toNode ? 1 : -1 };
+    var tot = opts.reduce(function (s, o) { return s + o.w; }, 0), x = r() * tot;
+    for (var i = 0; i < opts.length; i++) { x -= opts[i].w; if (x <= 0) return opts[i]; }
+    return opts[0];
+  }
+  function trafficInput(W, S, c) {
+    var ai = c.ai, L = laneOf(W, ai.e, ai.dir), e = ai.e;
+    // kenar üzerindeki ilerleme
+    var sd = segDist(c.x, c.z, L.ax, L.az, L.bx, L.bz), s = sd.t * e.len, remain = e.len - s;
+    if (!ai.next) ai.next = pickNext(W, S, e, L.to, S.rng);
+    if (remain < 3 && ai.next) { ai.e = ai.next.e; ai.dir = ai.next.dir; ai.next = null; return trafficInput(W, S, c); }
+    var look = 6 + Math.abs(c.speed) * 0.55, tx, tz;
+    if (s + look <= e.len) { tx = L.ax + L.dx * (s + look); tz = L.az + L.dz * (s + look); }
+    else { var N = laneOf(W, ai.next.e, ai.next.dir), over = Math.min(s + look - e.len, ai.next.e.len); tx = N.ax + N.dx * over; tz = N.az + N.dz * over; }
+    var pu = pursue(c, tx, tz), target = e.speed * (ai.speedMul || 1);
+    // köşeye yaklaşırken yavaşla
+    var N2 = laneOf(W, ai.next.e, ai.next.dir), turn = Math.abs(angDiff(Math.atan2(L.dz, L.dx), Math.atan2(N2.dz, N2.dx)));
+    if (turn > 0.35 && remain < 32) target = Math.min(target, 6 + (1 - turn / Math.PI) * 6);
+    // önündeki araç / yaya / oyuncu
+    var ch = Math.cos(c.heading), sh = Math.sin(c.heading), v = Math.max(0, c.speed);
+    for (var i = 0; i < S.vehicles.length; i++) {
+      var o = S.vehicles[i]; if (o === c || o.towedBy) continue;
+      var dx = o.x - c.x, dz = o.z - c.z; if (Math.abs(dx) > 40 || Math.abs(dz) > 40) continue;
+      var fwd = dx * ch + dz * sh, lat = -dx * sh + dz * ch;
+      if (fwd > 0 && fwd < 10 + v * 1.4 && Math.abs(lat) < 2.6) { var gap = fwd - (c.p.length + o.p.length) / 2; target = Math.min(target, gap < 2.5 ? 0 : Math.max(0, Math.max(0, o.speed * (ch * Math.cos(o.heading) + sh * Math.sin(o.heading))) + (gap - 6) * 0.5)); }
+    }
+    var pl = S.player; if (pl.mode === "foot") { var pdx = pl.x - c.x, pdz = pl.z - c.z, pf = pdx * ch + pdz * sh, plat = -pdx * sh + pdz * ch; if (pf > 0 && pf < 12 + v && Math.abs(plat) < 2.2) target = Math.min(target, pf < 5 ? 0 : 3); }
+    // trafik ışığı: kırmızı/sarıda dur çizgisinde bekle (kavşağa girmişsen devam)
+    var sig = signalState(W.nodes[L.to], S.t), redWait = false;
+    if (sig && remain > 9) { var axis = Math.abs(L.dx) > Math.abs(L.dz) ? sig.ew : sig.ns; if (axis !== "g" && !(axis === "y" && remain < 14)) { target = Math.min(target, remain < 11.5 ? 0 : (remain - 11) * 0.75); redWait = remain < 40; } }
+    // kavşakta yol ver: kavşağa daha yakın başka araç varsa bekle (en çok 3 sn)
+    if (remain < 16) {
+      var nd = W.nodes[L.to], mine = hypot(nd.x - c.x, nd.z - c.z), yieldTo = false;
+      for (var j = 0; j < S.vehicles.length && !yieldTo; j++) { var q = S.vehicles[j]; if (q === c || !q.ai || q.ai.type !== "traffic") continue; var dq = hypot(nd.x - q.x, nd.z - q.z); if (dq < mine - 1 && dq < 14 && q.ai.e !== e && Math.abs(q.speed) > 0.5) yieldTo = true; }
+      if (yieldTo && (ai.waitT || 0) < 3) { ai.waitT = (ai.waitT || 0) + 1 / 60; target = Math.min(target, 1); } else if (!yieldTo) ai.waitT = 0;
+    }
+    if (ai.stunT > 0) { ai.stunT -= 1 / 60; return { throttle: 0, brake: 0.6, steer: 0 }; }
+    // kilitlenme önleyici: ışık dışı sebeple uzun süre duran araç kısa süre "hayalet" geçer
+    if (Math.abs(c.speed) < 0.3 && !redWait) ai.stall = (ai.stall || 0) + 1 / 60; else ai.stall = 0;
+    if (ai.ghostT > 0) { ai.ghostT -= 1 / 60; if (ai.ghostT <= 0) c.ghost = false; }
+    if (ai.stall > 6) { ai.stall = 0; ai.ghostT = 3; c.ghost = true; }
+    if (ai.ghostT > 0) target = Math.max(target, 6);
+    var inp = { steer: pu.steer, throttle: 0, brake: 0 };
+    if (c.speed < target - 1) inp.throttle = clamp((target - c.speed) / 6, 0.3, 1);
+    else if (c.speed > target + 1) inp.brake = clamp((c.speed - target) / 5, 0.3, 1);
+    if (target === 0 && c.speed < 1.6) { inp.brake = 1; inp.throttle = 0; }
+    // şeritten çok saptıysa (çarpışma sonrası) yolu kaybetti: kaldırılacak
+    ai.lost = sd.d > 9 ? (ai.lost || 0) + 1 / 60 : 0;
+    return inp;
+  }
+  function pathInput(c, path, opts) { // yarışçı / polis: yeniden örneklenmiş yol takibi
+    var pts = path.pts, n = pts.length, ai = c.ai, i0 = ai.pi || 0, best = i0, bd = Infinity;
+    for (var k = -6; k < 50; k++) { var idx = path.closed ? (i0 + k + n) % n : clamp(i0 + k, 0, n - 1), p = pts[idx], d = (p.x - c.x) * (p.x - c.x) + (p.z - c.z) * (p.z - c.z); if (d < bd) { bd = d; best = idx; } }
+    if (path.closed && best < 20 && i0 > n - 20) ai.lap = (ai.lap || 0) + 1;
+    ai.pi = best;
+    var v = Math.max(0, c.speed), look = Math.round(clamp((5 + v * 0.5) / path.step, 2, 40)), ti = path.closed ? (best + look) % n : Math.min(n - 1, best + look);
+    var pu = pursue(c, pts[ti].x, pts[ti].z);
+    var maxC = 0, cAt = 0, win = Math.ceil((v * v / (2 * c.p.brake * 0.85) + 15) / path.step);
+    for (var j = 2; j < win; j += 2) { var q = path.closed ? (best + j) % n : Math.min(n - 1, best + j); var cv = Math.abs(pts[q].curv); if (cv > maxC) { maxC = cv; cAt = j * path.step; } }
+    var corner = Math.sqrt(c.p.grip * 9.8 * 2.2 / Math.max(0.003, maxC)) * ((opts && opts.aggr) || 0.9);
+    var need = v > corner && (v * v - corner * corner) / (2 * c.p.brake * 0.85) >= Math.max(0, cAt - 6);
+    var target = need ? corner : c.p.topSpeed;
+    if (opts && opts.cap) target = Math.min(target, opts.cap);
+    var inp = { steer: pu.steer, throttle: v < target - 1 ? 1 : 0, brake: v > target + 1.5 ? clamp((v - target) / 8, 0.3, 1) : 0, nitro: false };
+    if (Math.abs(pu.ang) > 1.2 && v > 8) { inp.throttle = 0; inp.brake = 0.6; }
+    // sıkışma kurtarma
+    if (v < 1.5 && inp.throttle > 0) ai.stuck = (ai.stuck || 0) + 1 / 60; else ai.stuck = 0;
+    if (ai.reverseT > 0) { ai.reverseT -= 1 / 60; return { throttle: 0, brake: 1, steer: -Math.sign(pu.steer || 1), allowReverse: true }; }
+    if (ai.stuck > 1.2) { ai.stuck = 0; ai.reverseT = 1.1; }
+    return inp;
+  }
+
+  // ---------- Oturum ----------
+  function createSession(W, opts) {
+    opts = opts || {};
+    var S = { W: W, t: 0, rng: rng(opts.seed || 7), vehicles: [], peds: [], nextId: 1, ctx: { t: 0, events: [] }, events: [],
+      player: { mode: "foot", x: opts.x || 0, z: opts.z || 0, yaw: opts.yaw || 0, pitch: 0, vehicle: null, vx: 0, vz: 0 },
+      wanted: { stars: 0, heat: 0, coolT: 0, bustT: 0, seenT: 0 }, mission: null, race: null, trafficTarget: opts.traffic === undefined ? 24 : opts.traffic, pedTarget: opts.peds === undefined ? 34 : opts.peds,
+      camT: {}, policeNext: 0 };
+    return S;
+  }
+  function addVehicle(S, p, x, z, heading, extra) { var v = makeVehicle(S.nextId++, p, x, z, heading, extra); S.vehicles.push(v); return v; }
+  function removeVehicle(S, v) { var i = S.vehicles.indexOf(v); if (i >= 0) S.vehicles.splice(i, 1); if (S.player.vehicle === v) { S.player.vehicle = null; S.player.mode = "foot"; } }
+  function playerVehicle(S) { return S.player.mode === "car" ? S.player.vehicle : null; }
+
+  // Trafik nüfusu: oyuncunun çevresinde 60–260 m halkasında
+  function manageTraffic(W, S, pool) {
+    var px = S.player.mode === "car" ? S.player.vehicle.x : S.player.x, pz = S.player.mode === "car" ? S.player.vehicle.z : S.player.z;
+    for (var i = S.vehicles.length - 1; i >= 0; i--) {
+      var v = S.vehicles[i]; if (!v.ai || (v.ai.type !== "traffic" && v.ai.type !== "patrol")) continue;
+      var d = hypot(v.x - px, v.z - pz); if (d > 330 || (v.ai.lost || 0) > 6) S.vehicles.splice(i, 1);
+    }
+    var count = S.vehicles.filter(function (v) { return v.ai && v.ai.type === "traffic"; }).length, tries = 0;
+    while (count < S.trafficTarget && tries++ < 12 && pool && pool.length) {
+      var e = W.edges[Math.floor(S.rng() * W.edges.length)]; if (!e.traffic) continue;
+      var dir = S.rng() < 0.5 ? 1 : -1, L = laneOf(W, e, dir), s = S.rng() * e.len, x = L.ax + L.dx * s, z = L.az + L.dz * s, d2 = hypot(x - px, z - pz);
+      if (d2 < 70 || d2 > 260) continue;
+      if (S.vehicles.some(function (o) { return hypot(o.x - x, o.z - z) < 12; })) continue;
+      var m = pool[Math.floor(S.rng() * pool.length)];
+      var v2 = addVehicle(S, m.params, x, z, Math.atan2(L.dz, L.dx), { model: m.model || m, ai: { type: "traffic", e: e, dir: dir, speedMul: 0.85 + S.rng() * 0.25 }, driven: true });
+      v2.speed = Math.min(e.speed * 0.8, 10); v2.vx = Math.cos(v2.heading) * v2.speed; v2.vz = Math.sin(v2.heading) * v2.speed; count++;
+    }
+    // devriye polisi: aranmıyorken 2 devriye
+    var patrols = S.vehicles.filter(function (v) { return v.ai && (v.ai.type === "patrol" || v.ai.type === "police"); }).length;
+    if (patrols < 2 && S.policeModel && S.t > (S.patrolNext || 0)) {
+      S.patrolNext = S.t + 4;
+      var e2 = W.edges[Math.floor(S.rng() * W.edges.length)]; if (e2.traffic) { var L2 = laneOf(W, e2, 1), x2 = (L2.ax + L2.bx) / 2, z2 = (L2.az + L2.bz) / 2, dd = hypot(x2 - px, z2 - pz); if (dd > 90 && dd < 260) addVehicle(S, S.policeModel.params, x2, z2, Math.atan2(L2.dz, L2.dx), { model: S.policeModel.model || S.policeModel, police: true, ai: { type: "patrol", e: e2, dir: 1, speedMul: 1 }, driven: true }); }
+    }
+  }
+  // Yayalar: merkez kaldırımlarında; araç yaklaşınca kenara sıçrar, çarpılırsa tökezler (zarar görmez)
+  function loopPoint(L, s) {
+    var w = L.x1 - L.x0, d = L.z1 - L.z0, per = 2 * (w + d); s = ((s % per) + per) % per;
+    if (s < w) return { x: L.x0 + s, z: L.z0, h: 0 }; s -= w; if (s < d) return { x: L.x1, z: L.z0 + s, h: Math.PI / 2 }; s -= d;
+    if (s < w) return { x: L.x1 - s, z: L.z1, h: Math.PI }; s -= w; return { x: L.x0, z: L.z1 - s, h: -Math.PI / 2 };
+  }
+  function managePeds(W, S, dt) {
+    var px = S.player.mode === "car" ? S.player.vehicle.x : S.player.x, pz = S.player.mode === "car" ? S.player.vehicle.z : S.player.z;
+    S.peds = S.peds.filter(function (p) { return hypot(p.x - px, p.z - pz) < 200; });
+    var tries = 0;
+    while (S.peds.length < S.pedTarget && tries++ < 10) {
+      var L = W.loops[Math.floor(S.rng() * W.loops.length)], per = 2 * (L.x1 - L.x0 + L.z1 - L.z0), s = S.rng() * per, q = loopPoint(L, s);
+      if (hypot(q.x - px, q.z - pz) > 170) continue;
+      S.peds.push({ id: S.nextId++, L: L, s: s, dir: S.rng() < 0.5 ? 1 : -1, speed: 1.1 + S.rng() * 0.6, x: q.x, z: q.z, h: q.h, dodgeT: 0, dx: 0, dz: 0, stumbleT: 0, look: Math.floor(S.rng() * 6), off: (S.rng() - 0.5) * 2 });
+    }
+    S.peds.forEach(function (p) {
+      if (p.stumbleT > 0) { p.stumbleT -= dt; return; }
+      if (p.dodgeT > 0) { p.dodgeT -= dt; p.ox = (p.ox || 0) + p.dx * 5 * dt; p.oz = (p.oz || 0) + p.dz * 5 * dt; }
+      else { p.ox = (p.ox || 0) * (1 - dt); p.oz = (p.oz || 0) * (1 - dt); p.s += p.dir * p.speed * dt; }
+      var q = loopPoint(p.L, p.s), inward = p.off; p.x = q.x + (p.ox || 0); p.z = q.z + (p.oz || 0); p.h = q.h + (p.dir < 0 ? Math.PI : 0);
+      for (var i = 0; i < S.vehicles.length; i++) {
+        var v = S.vehicles[i]; if (Math.abs(v.speed) < 3) continue;
+        var dx = p.x - v.x, dz = p.z - v.z, d = hypot(dx, dz); if (d > 14) continue;
+        var vv = Math.max(0.1, hypot(v.vx, v.vz)), along = (dx * v.vx + dz * v.vz) / vv, lat = Math.abs((-dx * v.vz + dz * v.vx) / vv);
+        if (d < 1.6 && p.stumbleT <= 0) { p.stumbleT = 1.6; p.fallDir = Math.atan2(v.vz, v.vx); S.ctx.events.push({ t: S.t, type: "ped", car: v.id, x: p.x, z: p.z }); }
+        else if (along > 0 && along < 12 && lat < 2.6 && p.dodgeT <= 0) { var sx = -v.vz / vv, sz = v.vx / vv, sgn = (dx * sx + dz * sz) >= 0 ? 1 : -1; p.dx = sx * sgn; p.dz = sz * sgn; p.dodgeT = 0.7; }
+      }
+    });
+  }
+  // Oyuncu yürürken: daire (0,35 m) — binalar, araçlar
+  function moveFoot(W, S, input, dt) {
+    var pl = S.player, sp = (input.run ? 7.2 : 4.2) * (pl.boostT > 0 ? 1.35 : 1), f = input.fwd || 0, s = input.side || 0, l = hypot(f, s);
+    if (l > 1) { f /= l; s /= l; }
+    var cy = Math.cos(pl.yaw), sy = Math.sin(pl.yaw), tvx = (cy * f - sy * s) * sp, tvz = (sy * f + cy * s) * sp;
+    pl.vx = lerp(pl.vx, tvx, 1 - Math.pow(0.001, dt * 2)); pl.vz = lerp(pl.vz, tvz, 1 - Math.pow(0.001, dt * 2));
+    pl.x += pl.vx * dt; pl.z += pl.vz * dt;
+    var rad = 0.35, near = W.colGrid.query(pl.x, pl.z, 4);
+    near.forEach(function (c) {
+      if (c.broken) return;
+      var cx = clamp(pl.x, c.x - c.hx, c.x + c.hx), cz = clamp(pl.z, c.z - c.hz, c.z + c.hz), dx = pl.x - cx, dz = pl.z - cz, d = hypot(dx, dz);
+      if (d < rad) { if (d < 1e-6) { var ox = pl.x - c.x, oz = pl.z - c.z; if (Math.abs(ox) / c.hx > Math.abs(oz) / c.hz) pl.x = c.x + Math.sign(ox || 1) * (c.hx + rad); else pl.z = c.z + Math.sign(oz || 1) * (c.hz + rad); } else { pl.x = cx + dx / d * rad; pl.z = cz + dz / d * rad; } }
+    });
+    S.vehicles.forEach(function (v) {
+      var dx = pl.x - v.x, dz = pl.z - v.z; if (Math.abs(dx) > 8 || Math.abs(dz) > 8) return;
+      var ch = Math.cos(v.heading), sh = Math.sin(v.heading), lx = dx * ch + dz * sh, lz = -dx * sh + dz * ch, hl = v.p.length / 2 + rad, hw = v.p.widthM / 2 + rad;
+      if (Math.abs(lx) < hl && Math.abs(lz) < hw) {
+        var px2 = hl - Math.abs(lx), pz2 = hw - Math.abs(lz);
+        if (px2 < pz2) lx = Math.sign(lx || 1) * hl; else lz = Math.sign(lz || 1) * hw;
+        pl.x = v.x + lx * ch - lz * sh; pl.z = v.z + lx * sh + lz * ch;
+        if (Math.abs(v.speed) > 4 && !S.hitT) { S.hitT = 1; S.ctx.events.push({ t: S.t, type: "playerHit", car: v.id }); }
+      }
+    });
+    if (S.hitT) { S.hitT -= dt; if (S.hitT < 0) S.hitT = 0; }
+    pl.x = clamp(pl.x, -HALF + 2, HALF - 2); pl.z = clamp(pl.z, -HALF + 2, HALF - 2);
+    if (pl.x > SEA_X && !(pl.x < W.port.x1 && pl.z > W.port.z0 && pl.z < W.port.z1)) pl.x = SEA_X;
+  }
+  // Araç hırsızlığı: yavaş/duran trafik aracının sürücüsünü indirip aracı al
+  function nearestCarjack(S, x, z) {
+    var best = null, bd = 3.6;
+    S.vehicles.forEach(function (v) { if (!v.ai || (v.ai.type !== "traffic" && v.ai.type !== "patrol") || v.remote || Math.abs(v.speed) > 5) return; var d = hypot(v.x - x, v.z - z) - v.p.length * 0.25; if (d < bd) { bd = d; best = v; } });
+    return best;
+  }
+  function carjack(W, S, v) {
+    var police = !!v.police; v.ai = null; v.enterable = true; v.stolen = true; v.speed = 0; v.vx = v.vz = 0;
+    enterVehicle(S, v);
+    S.ctx.events.push({ t: S.t, type: "carjack", car: v.id, police: police, model: v.model && v.model.id });
+    addHeat(S, police ? 12 : 4, v.x, v.z);
+    if (police) addHeat(S, 0, v.x, v.z);
+  }
+  function nearestEnterable(S, x, z, maxD) {
+    var best = null, bd = maxD || 4;
+    S.vehicles.forEach(function (v) { if (!v.enterable) return; var d = hypot(v.x - x, v.z - z) - v.p.length * 0.25; if (d < bd) { bd = d; best = v; } });
+    return best;
+  }
+  function nearestPlace(W, x, z, extra) {
+    var best = null, bd = Infinity;
+    W.places.forEach(function (p) { var d = hypot(p.x - x, p.z - z); if (d < (p.radius || 4.5) + (extra || 0) && d < bd) { bd = d; best = p; } });
+    return best;
+  }
+  function enterVehicle(S, v) { var pl = S.player; pl.mode = "car"; pl.vehicle = v; v.driven = true; v.handbrake = false; S.ctx.events.push({ t: S.t, type: "enter", car: v.id }); }
+  function exitVehicle(W, S) {
+    var pl = S.player, v = pl.vehicle; if (!v || Math.abs(v.speed) > 4) return false;
+    var sx = -Math.sin(v.heading), sz = Math.cos(v.heading), off = v.p.widthM / 2 + 0.9;
+    pl.x = v.x - sx * off; pl.z = v.z - sz * off; pl.yaw = v.heading; pl.mode = "foot"; pl.vehicle = null; v.driven = false; pl.vx = pl.vz = 0;
+    var blocked = W.colGrid.query(pl.x, pl.z, 2).some(function (c) { return !c.broken && Math.abs(pl.x - c.x) < c.hx + 0.4 && Math.abs(pl.z - c.z) < c.hz + 0.4; });
+    if (blocked) { pl.x = v.x + sx * off; pl.z = v.z + sz * off; }
+    S.ctx.events.push({ t: S.t, type: "exit", car: v.id }); return true;
+  }
+
+  // ---------- Aranma seviyesi ve polis ----------
+  function heatToStars(h) { return h >= 16 ? 3 : h >= 8 ? 2 : h >= 3 ? 1 : 0; }
+  function addHeat(S, amount, x, z) {
+    var wd = S.wanted; wd.heat = Math.min(30, wd.heat + amount);
+    var witness = wd.stars > 0 || wd.heat >= 6 || S.vehicles.some(function (v) { return v.police && hypot(v.x - x, v.z - z) < 160; });
+    if (witness) { var ns = heatToStars(wd.heat); if (ns > wd.stars) { wd.stars = ns; wd.coolT = 0; S.ctx.events.push({ t: S.t, type: "wanted", stars: ns }); } }
+  }
+  function updateWanted(W, S, dt) {
+    var wd = S.wanted, pl = S.player, pv = playerVehicle(S), px = pv ? pv.x : pl.x, pz = pv ? pv.z : pl.z;
+    // suç olayları
+    S.ctx.events.forEach(function (ev) {
+      if (!pv) return;
+      if (ev.type === "crash" && ev.car === pv.id && ev.mag > 4) { var other = S.vehicles.find(function (v) { return v.id === ev.other; }); if (other && other.driven && other !== pv && !other.remote) { addHeat(S, other.police ? 3 : 1 + ev.mag / 8, px, pz); if (other.ai && other.ai.type === "traffic") other.ai.stunT = 2; } }
+      if (ev.type === "ped" && ev.car === pv.id) addHeat(S, 2.5, px, pz);
+      if (ev.type === "prop" && ev.car === pv.id) addHeat(S, 0.4, px, pz);
+    });
+    // hız kameraları
+    if (pv) W.cams.forEach(function (c, k) {
+      if (hypot(c.x - px, c.z - pz) > 16 || (S.camT[k] && S.t - S.camT[k] < 6)) return;
+      if (pv.speed > c.limit * 1.2) { S.camT[k] = S.t; var over = Math.round((pv.speed - c.limit) * 3.6); S.ctx.events.push({ t: S.t, type: "speedcam", speed: Math.round(pv.speed * 3.6), limit: Math.round(c.limit * 3.6), fine: 250 + over * 20, road: c.road }); if (pv.speed > c.limit * 1.6) addHeat(S, 3, px, pz); }
+    });
+    if (wd.stars === 0) { wd.heat = Math.max(0, wd.heat - dt * 0.12); wd.bustT = 0; S.vehicles.forEach(function (v) { if (v.ai && v.ai.type === "police") { v.ai.type = "despawn"; } }); return; }
+    // kovalayan polis sayısı
+    var chasers = S.vehicles.filter(function (v) { return v.ai && v.ai.type === "police"; });
+    S.vehicles.forEach(function (v) { if (v.ai && v.ai.type === "patrol" && hypot(v.x - px, v.z - pz) < 260 && chasers.length < wd.stars + 1) { v.ai = { type: "police", repath: 0 }; chasers.push(v); } });
+    if (chasers.length < Math.min(4, wd.stars + 1) && S.policeModel && S.t > S.policeNext) {
+      S.policeNext = S.t + 3;
+      var cands = W.nodes.filter(function (n) { var d = hypot(n.x - px, n.z - pz); return d > 140 && d < 260; });
+      if (cands.length) { var n0 = cands[Math.floor(S.rng() * cands.length)]; var pv2 = addVehicle(S, S.policeModel.params, n0.x, n0.z, Math.atan2(pz - n0.z, px - n0.x), { model: S.policeModel.model || S.policeModel, police: true, ai: { type: "police", repath: 0 }, driven: true }); pv2.p.topSpeed = Math.max(pv2.p.topSpeed, (pv ? pv.baseP.topSpeed : 30) * 0.95, 40); pv2.p.accel = Math.max(pv2.p.accel, 11); }
+    }
+    var nearest = Infinity;
+    chasers.forEach(function (v) { nearest = Math.min(nearest, hypot(v.x - px, v.z - pz)); });
+    var stopped = pv ? Math.abs(pv.speed) < 2.5 : true;
+    if (nearest < (pv ? 8 : 6) && stopped) wd.bustT += dt; else wd.bustT = Math.max(0, wd.bustT - dt * 0.5);
+    if (wd.bustT > 2.5) {
+      var fine = 300 + wd.stars * 450;
+      S.ctx.events.push({ t: S.t, type: "busted", fine: fine, stars: wd.stars });
+      wd.stars = 0; wd.heat = 0; wd.bustT = 0; wd.coolT = 0;
+      S.vehicles.forEach(function (v) { if (v.ai && v.ai.type === "police") v.ai.type = "despawn"; });
+      return;
+    }
+    if (nearest > 200) wd.coolT += dt; else wd.coolT = 0;
+    if (wd.coolT > 10 + wd.stars * 4) { S.ctx.events.push({ t: S.t, type: "escaped", stars: wd.stars }); wd.stars = 0; wd.heat = 0; wd.coolT = 0; S.vehicles.forEach(function (v) { if (v.ai && v.ai.type === "police") v.ai.type = "despawn"; }); }
+  }
+  function policeInput(W, S, c) {
+    var pl = S.player, pv = playerVehicle(S), tx = pv ? pv.x + pv.vx * 0.6 : pl.x, tz = pv ? pv.z + pv.vz * 0.6 : pl.z, d = hypot(tx - c.x, tz - c.z), ai = c.ai;
+    if (d > 60) {
+      ai.repath -= 1 / 60;
+      if (ai.repath <= 0 || !ai.path) { var rt = route(W, c.x, c.z, tx, tz); ai.path = resample(rt.pts, 2.5, false); ai.pi = 0; ai.repath = 1.5; }
+      return pathInput(c, ai.path, { aggr: 1.0 });
+    }
+    var pu = pursue(c, tx, tz), v = Math.abs(c.speed), want = pv ? Math.max(8, Math.abs(pv.speed) + (d > 15 ? 8 : 0)) : (d > 10 ? 10 : 0);
+    var inp = { steer: pu.steer, throttle: v < want ? 1 : 0, brake: v > want + 2 ? 0.6 : 0 };
+    if (!pv && d < 9) { inp.throttle = 0; inp.brake = 1; }
+    if (v < 1.5 && inp.throttle) ai.stuck = (ai.stuck || 0) + 1 / 60; else ai.stuck = 0;
+    if (ai.reverseT > 0) { ai.reverseT -= 1 / 60; return { throttle: 0, brake: 1, steer: -pu.steer, allowReverse: true }; }
+    if (ai.stuck > 1.5) { ai.stuck = 0; ai.reverseT = 1; }
+    return inp;
+  }
+
+  // ---------- Sokak yarışı ----------
+  function startStreetRace(W, S, def, opponents) {
+    var pv = playerVehicle(S); if (!pv) return { ok: false, reason: "Yarış için bir araçta olmalısın." };
+    var path = def.path, pts = path.pts, p0 = pts[0], h = p0.heading, fx = Math.cos(h), fz = Math.sin(h), sx = -fz, sz = fx;
+    function place(v, row, col) { var back = 6 + row * 9, lat = col * 4.2; v.x = p0.x - fx * back + sx * lat; v.z = p0.z - fz * back + sz * lat; v.heading = h; v.speed = 0; v.vx = v.vz = 0; v.slip = 0; v.yaw = 0; }
+    place(pv, 0, def.drag ? -1.2 : -1);
+    // yarış alanındaki trafiği temizle
+    S.vehicles = S.vehicles.filter(function (v) { return !(v.ai && (v.ai.type === "traffic" || v.ai.type === "patrol") && hypot(v.x - p0.x, v.z - p0.z) < 90); });
+    var racers = opponents.slice(0, def.opponents).map(function (o, i) {
+      var v = addVehicle(S, o.params, 0, 0, h, { model: o.model, racer: true, color: o.color, name: o.name, ai: { type: "racer", pi: 0, lap: 0, aggr: 0.86 + (o.aggr || 0.8) * 0.12 }, driven: true });
+      if (def.drag) place(v, 0, 1.2); else place(v, Math.floor((i + 1) / 2), (i + 1) % 2 ? 1 : -1);
+      return v;
+    });
+    var total = path.closed ? path.len * def.laps : path.len, cps = [], step = def.drag ? total : 120;
+    for (var s = step; s < total - 20; s += step) cps.push(s); cps.push(total);
+    S.race = { def: def, path: path, total: total, cps: cps.map(function (s) { var sm = path.closed ? s % path.len : Math.min(s, path.len), q = pts[Math.min(pts.length - 1, Math.round(sm / path.step))]; return { s: s, x: q.x, z: q.z }; }), cpNext: 0, racers: racers, countdown: def.drag ? 3.5 : 3, t: 0, started: false, finished: false, prog: {}, fin: [], playerId: pv.id, crashes: 0, startDamage: pv.damage };
+    racers.concat([pv]).forEach(function (v) { S.race.prog[v.id] = { pi: 0, lap: 0, s: 0, done: false }; });
+    return { ok: true, race: S.race };
+  }
+  function progOf(S, v) {
+    var R2 = S.race, path = R2.path, pts = path.pts, n = pts.length, pg = R2.prog[v.id], i0 = pg.pi, best = i0, bd = Infinity;
+    for (var k = -4; k < 30; k++) { var idx = path.closed ? (i0 + k + n) % n : clamp(i0 + k, 0, n - 1), p = pts[idx], d = (p.x - v.x) * (p.x - v.x) + (p.z - v.z) * (p.z - v.z); if (d < bd) { bd = d; best = idx; } }
+    if (!pg.init) { pg.init = true; if (path.closed && best > n / 2) pg.lap = -1; }
+    else if (path.closed && i0 > n - 25 && best < 25) pg.lap++;
+    if (path.closed && i0 < 25 && best > n - 25 && pg.lap > 0) pg.lap--;
+    pg.pi = best; pg.s = pg.lap * path.len + pts[best].s; pg.off = Math.sqrt(bd);
+    return pg;
+  }
+  function updateRace(W, S, dt) {
+    var R2 = S.race; if (!R2 || R2.finished) return;
+    var pv = S.vehicles.find(function (v) { return v.id === R2.playerId; });
+    if (!pv || S.player.vehicle !== pv) { R2.finished = true; S.ctx.events.push({ t: S.t, type: "raceAbort" }); cleanupRace(S); return; }
+    if (R2.countdown > 0) { R2.countdown -= dt; if (R2.countdown <= 0) { R2.started = true; S.ctx.events.push({ t: S.t, type: "raceGo" }); } return; }
+    R2.t += dt;
+    var all = R2.racers.concat([pv]);
+    all.forEach(function (v) {
+      var pg = R2.prog[v.id]; if (pg.done) return; progOf(S, v);
+      if (v === pv) {
+        var cp = R2.cps[R2.cpNext];
+        if (cp && pg.s >= cp.s - 8 && hypot(cp.x - v.x, cp.z - v.z) < 22) { R2.cpNext++; S.ctx.events.push({ t: S.t, type: "checkpoint", k: R2.cpNext, n: R2.cps.length }); }
+        if (R2.cpNext >= R2.cps.length) { pg.done = true; pg.time = R2.t; R2.fin.push(v.id); }
+      } else if (pg.s >= R2.total - 2) { pg.done = true; pg.time = R2.t; R2.fin.push(v.id); }
+    });
+    if (R2.prog[pv.id].done) {
+      R2.finished = true;
+      var order = all.slice().sort(function (a, b) { var A = R2.prog[a.id], B = R2.prog[b.id]; if (A.done && B.done) return A.time - B.time; if (A.done !== B.done) return A.done ? -1 : 1; return B.s - A.s; });
+      var place = order.indexOf(pv) + 1;
+      S.ctx.events.push({ t: S.t, type: "raceFinish", place: place, time: R2.prog[pv.id].time, def: R2.def, damage: pv.damage - R2.startDamage, results: order.map(function (v, i) { var g = R2.prog[v.id], frac = clamp(g.s / R2.total, 0, 1); return { place: i + 1, name: v === pv ? "Sen" : v.name, time: g.done ? g.time : null, est: g.done ? null : R2.t / Math.max(0.05, frac), prog: g.done ? 1 : frac, me: v === pv }; }) });
+      cleanupRace(S);
+    }
+  }
+  function racePosition(S) {
+    var R2 = S.race; if (!R2) return null;
+    var pv = S.vehicles.find(function (v) { return v.id === R2.playerId; }); if (!pv) return null;
+    var me = R2.prog[pv.id], pos = 1; R2.racers.forEach(function (v) { var o = R2.prog[v.id]; if ((o.done && (!me.done || o.time < me.time)) || (!o.done && !me.done && o.s > me.s)) pos++; });
+    return { pos: pos, n: R2.racers.length + 1, cp: R2.cpNext, cps: R2.cps.length, t: R2.t, countdown: R2.countdown, lap: Math.min(R2.def.laps, Math.floor(me.s / R2.path.len) + 1), laps: R2.def.laps };
+  }
+  function cleanupRace(S) { var R2 = S.race; if (!R2) return; R2.racers.forEach(function (v) { v.ai = { type: "despawn" }; v.ghost = true; }); S.race = null; }
+
+  // ---------- Teslimat ve çekici görevleri ----------
+  function randomRoadPoint(W, r, fx, fz, minD, maxD, opts) {
+    opts = opts || {};
+    for (var tries = 0; tries < 400; tries++) {
+      var e = W.edges[Math.floor(r() * W.edges.length)]; if (!e.traffic || (opts.kinds && opts.kinds.indexOf(e.kind) < 0)) continue;
+      var a = W.nodes[e.a], b = W.nodes[e.b], t = 0.2 + r() * 0.6, x = lerp(a.x, b.x, t), z = lerp(a.z, b.z, t), d = hypot(x - fx, z - fz);
+      if (d < minD || d > maxD) continue;
+      var dx = (b.x - a.x) / e.len, dz = (b.z - a.z) / e.len, off = opts.shoulder ? e.w / 2 - 1.5 : 0;
+      return { x: x - dz * off, z: z + dx * off, h: Math.atan2(dz, dx), edge: e.id, name: e.name };
+    }
+    return { x: fx + 100, z: fz, h: 0, name: "" };
+  }
+  function makeMission(W, S, kind, opts) {
+    var pv = playerVehicle(S), r = S.rng, sx = pv ? pv.x : S.player.x, sz = pv ? pv.z : S.player.z, stages = [], broken = null;
+    if (kind === "cekici") {
+      var bp = randomRoadPoint(W, r, sx, sz, 250, 650, { shoulder: true });
+      var depot = W.places.find(function (p) { return p.id === "cekici"; });
+      stages = [{ kind: "pickup", x: bp.x, z: bp.z, h: bp.h, label: "Arızalı aracı al · " + bp.name }, { kind: "drop", x: depot.spawn.x, z: depot.spawn.z, label: "Çekici Deposu'na getir" }];
+      if (opts && opts.brokenModel) { broken = addVehicle(S, opts.brokenModel.params, bp.x, bp.z, bp.h, { model: opts.brokenModel, broken: true, hazard: true }); broken.damage = 55; broken.damageFront = 70; }
+    } else {
+      var a = randomRoadPoint(W, r, sx, sz, 120, 420, { shoulder: true }), b = randomRoadPoint(W, r, a.x, a.z, 300, 800, { shoulder: true });
+      stages = [{ kind: "pickup", x: a.x, z: a.z, label: (opts && opts.customer ? opts.customer : "Müşteri") + " · " + a.name }, { kind: "drop", x: b.x, z: b.z, label: "Varış · " + b.name }];
+    }
+    var len = 0, px = sx, pz = sz; stages.forEach(function (s) { len += route(W, px, pz, s.x, s.z).len; px = s.x; pz = s.z; });
+    var appr = opts && opts.approach, target = (len / 12.5 + stages.length * 6) * (appr === "hizli" ? 0.9 : appr === "ozenli" ? 1.15 : 1) * (kind === "cekici" ? 1.15 : 1);
+    S.mission = { kind: kind, stages: stages, stage: 0, t: 0, stopT: 0, walls: 0, startDamage: pv ? pv.damage : 0, hb0: pv ? pv.hbTime : 0, off0: pv ? pv.offTime : 0, targetTime: Math.round(target), routeLen: Math.round(len), broken: broken ? broken.id : null, vehicleId: pv ? pv.id : null, session: opts && opts.session };
+    return S.mission;
+  }
+  function updateMission(W, S, dt) {
+    var M = S.mission; if (!M || M.done) return;
+    var pv = playerVehicle(S); M.t += dt;
+    S.ctx.events.forEach(function (ev) { if (pv && ev.car === pv.id && (ev.type === "wall" || ev.type === "crash") && ev.mag > 2.5) M.walls++; });
+    if (!pv) { M.stopT = 0; return; }
+    var st = M.stages[M.stage], d = hypot(st.x - pv.x, st.z - pv.z);
+    if (d < 10 && Math.abs(pv.speed) < 1.5) M.stopT += dt; else M.stopT = 0;
+    if (M.stopT > 1.2) {
+      M.stopT = 0;
+      if (M.kind === "cekici" && st.kind === "pickup") {
+        var br = S.vehicles.find(function (v) { return v.id === M.broken; });
+        if (br) { br.towedBy = pv.id; br.ghost = true; }
+        pv.p = Object.assign({}, pv.p, { accel: pv.baseP.accel * 0.62, topSpeed: pv.baseP.topSpeed * 0.78, brake: pv.baseP.brake * 0.82, turn: pv.baseP.turn * 0.86 });
+      }
+      S.ctx.events.push({ t: S.t, type: "missionStage", stage: M.stage, label: st.label, kind: st.kind });
+      M.stage++;
+      if (M.stage >= M.stages.length) {
+        M.done = true; pv.p = Object.assign({}, pv.baseP);
+        if (M.broken) { var b2 = S.vehicles.find(function (v) { return v.id === M.broken; }); if (b2) removeVehicle(S, b2); }
+        S.ctx.events.push({ t: S.t, type: "missionDone", kind: M.kind, time: M.t, walls: M.walls, hbTime: pv.hbTime - M.hb0, offTime: pv.offTime - M.off0, damage: Math.max(0, pv.damage - M.startDamage), targetTime: M.targetTime, session: M.session });
+        S.mission = null;
+      }
+    }
+  }
+  function abortMission(S) { var M = S.mission; if (!M) return; if (M.broken) { var b = S.vehicles.find(function (v) { return v.id === M.broken; }); if (b) removeVehicle(S, b); } var pv = S.vehicles.find(function (v) { return v.id === M.vehicleId; }); if (pv) pv.p = Object.assign({}, pv.baseP); S.mission = null; }
+
+  // ---------- Ana adım ----------
+  function stepSession(W, S, input, dt, pool) {
+    input = input || {};
+    S.t += dt; S.ctx.t = S.t; S.ctx.events = [];
+    var pl = S.player, pv = playerVehicle(S);
+    if (pl.mode === "foot" && !pl.interior) moveFoot(W, S, input, dt);
+    if (input.useCar && !pl.interior) { if (pv) exitVehicle(W, S); else { var v0 = nearestEnterable(S, pl.x, pl.z, 3.5); if (v0) enterVehicle(S, v0); else { var tv = nearestCarjack(S, pl.x, pl.z); if (tv) carjack(W, S, tv); } } }
+    pv = playerVehicle(S);
+    var frozen = S.race && S.race.countdown > 0;
+    for (var i = 0; i < S.vehicles.length; i++) {
+      var v = S.vehicles[i], inp = null;
+      if (v.towedBy || v.remote) continue; // uzak oyuncu: konumu ağdan gelir
+      if (v === pv) inp = frozen ? { brake: 1 } : input.drive || {};
+      else if (v.ai && v.ai.type === "traffic") inp = trafficInput(W, S, v);
+      else if (v.ai && v.ai.type === "patrol") inp = trafficInput(W, S, v);
+      else if (v.ai && v.ai.type === "police") inp = policeInput(W, S, v);
+      else if (v.ai && v.ai.type === "racer") inp = frozen ? { brake: 1 } : pathInput(v, S.race ? S.race.path : { pts: [{ x: v.x, z: v.z, curv: 0 }], step: 2.5, closed: false }, { aggr: v.ai.aggr });
+      else if (v.ai && v.ai.type === "despawn") inp = { brake: 0.5 };
+      else inp = { brake: 1, handbrake: Math.abs(v.speed) < 3 };
+      stepVehicle(W, v, inp, dt, S.ctx);
+    }
+    // çekilen araç: çekicinin arkasında
+    S.vehicles.forEach(function (v) {
+      if (!v.towedBy) return; var t = S.vehicles.find(function (o) { return o.id === v.towedBy; }); if (!t) { v.towedBy = null; v.ghost = false; return; }
+      var dd = angDiff(v.heading, t.heading); v.heading += dd * Math.min(1, dt * 2.5);
+      var back = t.p.length / 2 + v.p.length / 2 + 1.2; v.x = t.x - Math.cos(v.heading) * back; v.z = t.z - Math.sin(v.heading) * back; v.speed = t.speed; v.vx = t.vx; v.vz = t.vz;
+    });
+    collideVehicles(S.vehicles, S.ctx);
+    // AI'ların kaybolması
+    for (var k = S.vehicles.length - 1; k >= 0; k--) { var q = S.vehicles[k]; if (q.ai && q.ai.type === "despawn") { var pd = hypot(q.x - (pv ? pv.x : pl.x), q.z - (pv ? pv.z : pl.z)); q.ai.t = (q.ai.t || 0) + dt; if (pd > 120 || q.ai.t > 25) S.vehicles.splice(k, 1); } }
+    manageTraffic(W, S, pool);
+    managePeds(W, S, dt);
+    updateWanted(W, S, dt);
+    updateRace(W, S, dt);
+    updateMission(W, S, dt);
+    for (var e = 0; e < S.ctx.events.length; e++) S.events.push(S.ctx.events[e]);
+    if (S.events.length > 300) S.events.splice(0, S.events.length - 300);
+    return S.ctx.events;
+  }
+
+  // ---------- Sokak yarışı ödülü (oyun durumuna yazar) ----------
+  function streetRaceReward(def, place) { return place === 1 ? def.prize : place === 2 ? Math.round(def.prize * 0.45 / 50) * 50 : place === 3 ? Math.round(def.prize * 0.2 / 50) * 50 : 0; }
+  function applyStreetRace(state, E, def, res, vin) {
+    var money = streetRaceReward(def, res.place), rep = res.place === 1 ? 12 : res.place === 2 ? 6 : res.place === 3 ? 3 : 1;
+    state.streetRaces = state.streetRaces || {}; var rec = state.streetRaces[def.id] || { best: null, wins: 0, runs: 0 };
+    var newBest = res.time != null && (rec.best == null || res.time < rec.best); if (newBest) rec.best = res.time;
+    rec.runs++; if (res.place === 1) rec.wins++; state.streetRaces[def.id] = rec;
+    state.balance += money; state.stats.moneyEarned += money; state.reputation += rep;
+    state.raceStats = state.raceStats || { races: 0, wins: 0, podiums: 0, bestTimes: {} }; state.raceStats.races++; if (res.place === 1) { state.raceStats.wins++; state.stats.racesWon++; } if (res.place <= 3) state.raceStats.podiums++;
+    var w = E.ws(state); w.events++; if (res.place === 1) w.won++;
+    var loss = null, inst = vin ? E.findCar(state, vin) : null;
+    if (inst) { loss = E.applyCrashDamage(inst, res.damage || 0, 1); inst.mileageKm += Math.round((def.path.len * (def.laps || 1)) / 1000) || 1; inst.history.push({ week: state.week, event: "Sokak yarışı · " + def.name + " · " + res.place + ". sıra" }); }
+    state.log.unshift({ week: state.week, text: "Sokak yarışı · " + def.name + ": " + res.place + ". sıra" + (money ? " (+" + E.fmt(money) + ")" : "") });
+    return { money: money, rep: rep, newBest: newBest, best: rec.best, loss: loss };
+  }
+
+  return { HALF: HALF, RING: RING, SEA_X: SEA_X, SURF: SURF, SPEED: SPEED, rng: rng, buildCity: buildCity, nearestEdge: nearestEdge, surfaceAt: surfaceAt, areaAt: areaAt, route: route, resample: resample,
+           makeVehicle: makeVehicle, stepVehicle: stepVehicle, collideVehicles: collideVehicles, createSession: createSession, addVehicle: addVehicle, removeVehicle: removeVehicle, playerVehicle: playerVehicle,
+           stepSession: stepSession, nearestEnterable: nearestEnterable, nearestPlace: nearestPlace, enterVehicle: enterVehicle, exitVehicle: exitVehicle, addHeat: addHeat,
+           startStreetRace: startStreetRace, racePosition: racePosition, cleanupRace: cleanupRace, makeMission: makeMission, abortMission: abortMission, streetRaceReward: streetRaceReward, applyStreetRace: applyStreetRace,
+           loopPoint: loopPoint, signalState: signalState, nearestCarjack: nearestCarjack, carjack: carjack, heatToStars: heatToStars, laneOf: laneOf, segDist: segDist };
+});

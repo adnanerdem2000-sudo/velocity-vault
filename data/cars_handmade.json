@@ -1,0 +1,2128 @@
+[
+{
+"id": "orbis_pico_2019",
+"brand": "Orbis",
+"model": "Pico",
+"trim": "Life",
+"year": 2019,
+"body": "hatch",
+"category": "Ekonomik",
+"era": "2010s",
+"rarity": 1,
+"productionCount": 480000,
+"engine": {
+"type": "benzin",
+"displacementL": 1.0,
+"aspiration": "atmosferik",
+"hp": 68,
+"torqueNm": 95
+},
+"drivetrain": "FWD",
+"transmission": {
+"type": "manuel",
+"gears": 5
+},
+"weightKg": 940,
+"weightDistFront": 62,
+"perf": {
+"accel0to100": 13.9,
+"topSpeedKmh": 160,
+"handling": 48,
+"braking": 52
+},
+"consumption": 5.1,
+"tuningPotential": 35,
+"baseValue": 9500,
+"collectorValue": 9500,
+"maintenanceCost": 180,
+"compat": {
+"wheelSizes": [
+14,
+15,
+16
+]
+},
+"visual": {
+"paletteDefault": "#9fb3c8",
+"features": []
+},
+"collections": [
+"sehir_dostu"
+]
+},
+{
+"id": "orbis_vela_2016",
+"brand": "Orbis",
+"model": "Vela",
+"trim": "Comfort",
+"year": 2016,
+"body": "sedan",
+"category": "Sedan",
+"era": "2010s",
+"rarity": 1,
+"productionCount": 390000,
+"engine": {
+"type": "dizel",
+"displacementL": 1.6,
+"aspiration": "turbo",
+"hp": 115,
+"torqueNm": 270
+},
+"drivetrain": "FWD",
+"transmission": {
+"type": "otomatik",
+"gears": 7
+},
+"weightKg": 1320,
+"weightDistFront": 60,
+"perf": {
+"accel0to100": 10.8,
+"topSpeedKmh": 195,
+"handling": 52,
+"braking": 58
+},
+"consumption": 4.6,
+"tuningPotential": 40,
+"baseValue": 14500,
+"collectorValue": 14500,
+"maintenanceCost": 240,
+"compat": {
+"wheelSizes": [
+16,
+17
+]
+},
+"visual": {
+"paletteDefault": "#5b6670",
+"features": []
+},
+"collections": [
+"sehir_dostu"
+]
+},
+{
+"id": "lindqvist_v70_2004",
+"brand": "Lindqvist",
+"model": "Aero 70",
+"trim": "Estate",
+"year": 2004,
+"body": "wagon",
+"category": "Station Wagon",
+"era": "2000s",
+"rarity": 2,
+"productionCount": 88000,
+"engine": {
+"type": "benzin",
+"displacementL": 2.5,
+"aspiration": "turbo",
+"hp": 210,
+"torqueNm": 320
+},
+"drivetrain": "AWD",
+"transmission": {
+"type": "otomatik",
+"gears": 5
+},
+"weightKg": 1610,
+"weightDistFront": 59,
+"perf": {
+"accel0to100": 7.4,
+"topSpeedKmh": 235,
+"handling": 60,
+"braking": 62
+},
+"consumption": 9.8,
+"tuningPotential": 60,
+"baseValue": 11000,
+"collectorValue": 16000,
+"maintenanceCost": 420,
+"compat": {
+"wheelSizes": [
+17,
+18
+]
+},
+"visual": {
+"paletteDefault": "#2f4858",
+"features": []
+},
+"collections": [
+"aile_atleti"
+]
+},
+{
+"id": "kiryu_rz7_1998",
+"brand": "Kiryu",
+"model": "RZ-7",
+"trim": "Type-S",
+"year": 1998,
+"body": "coupe",
+"category": "JDM",
+"era": "90s",
+"rarity": 3,
+"productionCount": 4200,
+"engine": {
+"type": "rotary",
+"displacementL": 1.3,
+"aspiration": "twin-turbo",
+"hp": 276,
+"torqueNm": 314
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "manuel",
+"gears": 5
+},
+"weightKg": 1250,
+"weightDistFront": 50,
+"perf": {
+"accel0to100": 5.2,
+"topSpeedKmh": 250,
+"handling": 82,
+"braking": 78
+},
+"consumption": 12.5,
+"tuningPotential": 90,
+"baseValue": 48000,
+"collectorValue": 95000,
+"maintenanceCost": 1800,
+"compat": {
+"wheelSizes": [
+17,
+18
+]
+},
+"visual": {
+"paletteDefault": "#c8102e",
+"features": [
+"lowroof"
+],
+"light": "popup"
+},
+"collections": [
+"rotary_efsaneleri",
+"kiryu_altin_cag"
+]
+},
+{
+"id": "kiryu_hawk_1994",
+"brand": "Kiryu",
+"model": "Hawk GT-R",
+"trim": "V-Spec",
+"year": 1994,
+"body": "coupe",
+"category": "JDM",
+"era": "90s",
+"rarity": 4,
+"productionCount": 2800,
+"engine": {
+"type": "benzin",
+"displacementL": 2.6,
+"aspiration": "twin-turbo",
+"hp": 280,
+"torqueNm": 392
+},
+"drivetrain": "AWD",
+"transmission": {
+"type": "manuel",
+"gears": 5
+},
+"weightKg": 1530,
+"weightDistFront": 56,
+"perf": {
+"accel0to100": 4.9,
+"topSpeedKmh": 255,
+"handling": 85,
+"braking": 80
+},
+"consumption": 13.2,
+"tuningPotential": 95,
+"baseValue": 85000,
+"collectorValue": 160000,
+"maintenanceCost": 2400,
+"compat": {
+"wheelSizes": [
+17,
+18
+]
+},
+"visual": {
+"paletteDefault": "#3a3f8f",
+"features": [
+"wing",
+"lowroof",
+"widebody"
+]
+},
+"collections": [
+"kiryu_altin_cag"
+]
+},
+{
+"id": "kiryu_ns_2002",
+"brand": "Kiryu",
+"model": "Nessa",
+"trim": "Spec-R",
+"year": 2002,
+"body": "coupe",
+"category": "Drift",
+"era": "2000s",
+"rarity": 2,
+"productionCount": 21000,
+"engine": {
+"type": "benzin",
+"displacementL": 2.0,
+"aspiration": "turbo",
+"hp": 250,
+"torqueNm": 274
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "manuel",
+"gears": 6
+},
+"weightKg": 1340,
+"weightDistFront": 53,
+"perf": {
+"accel0to100": 5.8,
+"topSpeedKmh": 240,
+"handling": 84,
+"braking": 74
+},
+"consumption": 11.0,
+"tuningPotential": 92,
+"baseValue": 32000,
+"collectorValue": 45000,
+"maintenanceCost": 1100,
+"compat": {
+"wheelSizes": [
+17,
+18
+]
+},
+"visual": {
+"paletteDefault": "#e8e4d8",
+"features": [
+"widebody",
+"wing",
+"slammed"
+]
+},
+"collections": [
+"kiryu_altin_cag",
+"drift_takimi"
+]
+},
+{
+"id": "rheinwerk_m4_2008",
+"brand": "Rheinwerk",
+"model": "Kurve 3",
+"trim": "KS",
+"year": 2008,
+"body": "coupe",
+"category": "Alman Performans",
+"era": "2000s",
+"rarity": 2,
+"productionCount": 34000,
+"engine": {
+"type": "benzin",
+"displacementL": 4.0,
+"aspiration": "atmosferik",
+"hp": 420,
+"torqueNm": 400
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "manuel",
+"gears": 6
+},
+"weightKg": 1580,
+"weightDistFront": 52,
+"perf": {
+"accel0to100": 4.6,
+"topSpeedKmh": 250,
+"handling": 86,
+"braking": 84
+},
+"consumption": 12.4,
+"tuningPotential": 70,
+"baseValue": 42000,
+"collectorValue": 60000,
+"maintenanceCost": 1900,
+"compat": {
+"wheelSizes": [
+18,
+19
+]
+},
+"visual": {
+"paletteDefault": "#1f2a44",
+"features": [
+"lowroof",
+"lip"
+]
+},
+"collections": [
+"atmosferik_sekizler"
+]
+},
+{
+"id": "rheinwerk_tourer_2021",
+"brand": "Rheinwerk",
+"model": "Tourer 5",
+"trim": "xLine",
+"year": 2021,
+"body": "sedan",
+"category": "Sedan",
+"era": "2020s",
+"rarity": 1,
+"productionCount": 120000,
+"engine": {
+"type": "benzin",
+"displacementL": 2.0,
+"aspiration": "turbo",
+"hp": 252,
+"torqueNm": 350
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "otomatik",
+"gears": 8
+},
+"weightKg": 1620,
+"weightDistFront": 51,
+"perf": {
+"accel0to100": 6.2,
+"topSpeedKmh": 250,
+"handling": 72,
+"braking": 74
+},
+"consumption": 7.3,
+"tuningPotential": 55,
+"baseValue": 58000,
+"collectorValue": 58000,
+"maintenanceCost": 1200,
+"compat": {
+"wheelSizes": [
+18,
+19
+]
+},
+"visual": {
+"paletteDefault": "#d9d9d9",
+"features": []
+},
+"collections": []
+},
+{
+"id": "falcone_tempesta_2014",
+"brand": "Falcone",
+"model": "Tempesta",
+"trim": "Scuderia",
+"year": 2014,
+"body": "super",
+"category": "Süper",
+"era": "2010s",
+"rarity": 3,
+"productionCount": 3600,
+"engine": {
+"type": "benzin",
+"displacementL": 4.5,
+"aspiration": "atmosferik",
+"hp": 605,
+"torqueNm": 540
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "çift kavramalı",
+"gears": 7
+},
+"weightKg": 1415,
+"weightDistFront": 42,
+"perf": {
+"accel0to100": 3.0,
+"topSpeedKmh": 325,
+"handling": 94,
+"braking": 95
+},
+"consumption": 13.8,
+"tuningPotential": 50,
+"baseValue": 260000,
+"collectorValue": 340000,
+"maintenanceCost": 9000,
+"compat": {
+"wheelSizes": [
+20
+]
+},
+"visual": {
+"paletteDefault": "#d42a1f",
+"features": [
+"splitter"
+]
+},
+"collections": [
+"italyan_opera"
+]
+},
+{
+"id": "falcone_aurora_2022",
+"brand": "Falcone",
+"model": "Aurora",
+"trim": "LP-1",
+"year": 2022,
+"body": "hyper",
+"category": "Hiper",
+"era": "2020s",
+"rarity": 5,
+"productionCount": 399,
+"engine": {
+"type": "hibrit V12",
+"displacementL": 6.5,
+"aspiration": "atmosferik + elektrik",
+"hp": 1015,
+"torqueNm": 800
+},
+"drivetrain": "AWD",
+"transmission": {
+"type": "çift kavramalı",
+"gears": 8
+},
+"weightKg": 1560,
+"weightDistFront": 44,
+"perf": {
+"accel0to100": 2.5,
+"topSpeedKmh": 350,
+"handling": 97,
+"braking": 98
+},
+"consumption": 17.5,
+"tuningPotential": 30,
+"baseValue": 1900000,
+"collectorValue": 2600000,
+"maintenanceCost": 40000,
+"compat": {
+"wheelSizes": [
+21
+]
+},
+"visual": {
+"paletteDefault": "#f2c230",
+"features": [
+"splitter",
+"wing"
+]
+},
+"collections": [
+"italyan_opera"
+]
+},
+{
+"id": "meridian_striker_1969",
+"brand": "Meridian",
+"model": "Striker",
+"trim": "SS 396",
+"year": 1969,
+"body": "muscle",
+"category": "Muscle",
+"era": "60s",
+"rarity": 3,
+"productionCount": 9300,
+"engine": {
+"type": "benzin V8",
+"displacementL": 6.5,
+"aspiration": "atmosferik",
+"hp": 375,
+"torqueNm": 560
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "manuel",
+"gears": 4
+},
+"weightKg": 1640,
+"weightDistFront": 57,
+"perf": {
+"accel0to100": 6.3,
+"topSpeedKmh": 210,
+"handling": 48,
+"braking": 45
+},
+"consumption": 18.0,
+"tuningPotential": 80,
+"baseValue": 52000,
+"collectorValue": 110000,
+"maintenanceCost": 1500,
+"compat": {
+"wheelSizes": [
+15,
+17
+]
+},
+"visual": {
+"paletteDefault": "#e07b00",
+"features": [
+"stripes-dark",
+"stripes"
+]
+},
+"collections": [
+"buyuk_blok"
+]
+},
+{
+"id": "meridian_striker_1969_proje",
+"brand": "Meridian",
+"model": "Striker",
+"trim": "SS 396 (ahır bulgusu)",
+"year": 1969,
+"body": "muscle",
+"category": "Restorasyon",
+"era": "60s",
+"rarity": 3,
+"productionCount": 9300,
+"restorationOf": "meridian_striker_1969",
+"engine": {
+"type": "benzin V8",
+"displacementL": 6.5,
+"aspiration": "atmosferik",
+"hp": 375,
+"torqueNm": 560
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "manuel",
+"gears": 4
+},
+"weightKg": 1640,
+"weightDistFront": 57,
+"perf": {
+"accel0to100": 6.3,
+"topSpeedKmh": 210,
+"handling": 48,
+"braking": 45
+},
+"consumption": 18.0,
+"tuningPotential": 80,
+"baseValue": 52000,
+"collectorValue": 110000,
+"maintenanceCost": 1500,
+"compat": {
+"wheelSizes": [
+15,
+17
+]
+},
+"visual": {
+"paletteDefault": "#7a5c3a",
+"features": []
+},
+"collections": [
+"buyuk_blok"
+]
+},
+{
+"id": "meridian_ranger_2018",
+"brand": "Meridian",
+"model": "Ranger 250",
+"trim": "Lariat",
+"year": 2018,
+"body": "pickup",
+"category": "Pickup",
+"era": "2010s",
+"rarity": 1,
+"productionCount": 600000,
+"engine": {
+"type": "benzin V6",
+"displacementL": 3.5,
+"aspiration": "twin-turbo",
+"hp": 375,
+"torqueNm": 637
+},
+"drivetrain": "4WD",
+"transmission": {
+"type": "otomatik",
+"gears": 10
+},
+"weightKg": 2250,
+"weightDistFront": 58,
+"perf": {
+"accel0to100": 6.5,
+"topSpeedKmh": 170,
+"handling": 40,
+"braking": 50
+},
+"consumption": 12.0,
+"tuningPotential": 55,
+"baseValue": 34000,
+"collectorValue": 34000,
+"maintenanceCost": 700,
+"compat": {
+"wheelSizes": [
+18,
+20
+]
+},
+"visual": {
+"paletteDefault": "#1b1b1b",
+"features": [
+"lightbar",
+"lifted"
+]
+},
+"collections": [
+"is_atlari"
+]
+},
+{
+"id": "hollis_sprite_1965",
+"brand": "Hollis & Ward",
+"model": "Sprite",
+"trim": "Mk III",
+"year": 1965,
+"body": "classic",
+"category": "Klasik",
+"era": "60s",
+"rarity": 2,
+"productionCount": 46000,
+"engine": {
+"type": "benzin",
+"displacementL": 1.1,
+"aspiration": "atmosferik",
+"hp": 59,
+"torqueNm": 84
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "manuel",
+"gears": 4
+},
+"weightKg": 720,
+"weightDistFront": 52,
+"perf": {
+"accel0to100": 14.0,
+"topSpeedKmh": 150,
+"handling": 66,
+"braking": 40
+},
+"consumption": 7.5,
+"tuningPotential": 65,
+"baseValue": 16000,
+"collectorValue": 28000,
+"maintenanceCost": 600,
+"compat": {
+"wheelSizes": [
+13,
+14
+]
+},
+"visual": {
+"paletteDefault": "#0b5d3b",
+"features": [
+"whitewall"
+]
+},
+"collections": [
+"ingiliz_bahcesi"
+]
+},
+{
+"id": "hollis_sprite_1965_proje",
+"brand": "Hollis & Ward",
+"model": "Sprite",
+"trim": "Mk III (paslı proje)",
+"year": 1965,
+"body": "classic",
+"category": "Restorasyon",
+"era": "60s",
+"rarity": 2,
+"productionCount": 46000,
+"restorationOf": "hollis_sprite_1965",
+"engine": {
+"type": "benzin",
+"displacementL": 1.1,
+"aspiration": "atmosferik",
+"hp": 59,
+"torqueNm": 84
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "manuel",
+"gears": 4
+},
+"weightKg": 720,
+"weightDistFront": 52,
+"perf": {
+"accel0to100": 14.0,
+"topSpeedKmh": 150,
+"handling": 66,
+"braking": 40
+},
+"consumption": 7.5,
+"tuningPotential": 65,
+"baseValue": 16000,
+"collectorValue": 28000,
+"maintenanceCost": 600,
+"compat": {
+"wheelSizes": [
+13,
+14
+]
+},
+"visual": {
+"paletteDefault": "#6b5a46",
+"features": []
+},
+"collections": [
+"ingiliz_bahcesi"
+]
+},
+{
+"id": "hollis_regent_1991",
+"brand": "Hollis & Ward",
+"model": "Regent",
+"trim": "Vantage",
+"year": 1991,
+"body": "coupe",
+"category": "İngiliz",
+"era": "90s",
+"rarity": 4,
+"productionCount": 1200,
+"engine": {
+"type": "benzin V8",
+"displacementL": 5.3,
+"aspiration": "twin-supercharged",
+"hp": 550,
+"torqueNm": 745
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "manuel",
+"gears": 5
+},
+"weightKg": 1990,
+"weightDistFront": 53,
+"perf": {
+"accel0to100": 4.6,
+"topSpeedKmh": 300,
+"handling": 70,
+"braking": 72
+},
+"consumption": 19.0,
+"tuningPotential": 45,
+"baseValue": 180000,
+"collectorValue": 290000,
+"maintenanceCost": 7500,
+"compat": {
+"wheelSizes": [
+17,
+18
+]
+},
+"visual": {
+"paletteDefault": "#003b2f",
+"features": [
+"lowroof"
+]
+},
+"collections": [
+"ingiliz_bahcesi"
+]
+},
+{
+"id": "chevalier_204_1988",
+"brand": "Chevalier",
+"model": "204",
+"trim": "GTi 1.9",
+"year": 1988,
+"body": "hatch",
+"category": "Fransız",
+"era": "80s",
+"rarity": 2,
+"productionCount": 62000,
+"engine": {
+"type": "benzin",
+"displacementL": 1.9,
+"aspiration": "atmosferik",
+"hp": 130,
+"torqueNm": 161
+},
+"drivetrain": "FWD",
+"transmission": {
+"type": "manuel",
+"gears": 5
+},
+"weightKg": 875,
+"weightDistFront": 61,
+"perf": {
+"accel0to100": 7.9,
+"topSpeedKmh": 206,
+"handling": 80,
+"braking": 60
+},
+"consumption": 8.0,
+"tuningPotential": 70,
+"baseValue": 22000,
+"collectorValue": 38000,
+"maintenanceCost": 500,
+"compat": {
+"wheelSizes": [
+14,
+15
+]
+},
+"visual": {
+"paletteDefault": "#f4f4f2",
+"features": [
+"slammed"
+]
+},
+"collections": [
+"sicak_hatch_kulubu"
+]
+},
+{
+"id": "rheinwerk_golf_1984",
+"brand": "Rheinwerk",
+"model": "Kompakt",
+"trim": "GTX 16V",
+"year": 1984,
+"body": "hatch",
+"category": "Fransız",
+"era": "80s",
+"rarity": 2,
+"productionCount": 210000,
+"engine": {
+"type": "benzin",
+"displacementL": 1.8,
+"aspiration": "atmosferik",
+"hp": 139,
+"torqueNm": 168
+},
+"drivetrain": "FWD",
+"transmission": {
+"type": "manuel",
+"gears": 5
+},
+"weightKg": 960,
+"weightDistFront": 62,
+"perf": {
+"accel0to100": 8.5,
+"topSpeedKmh": 208,
+"handling": 74,
+"braking": 58
+},
+"consumption": 8.4,
+"tuningPotential": 68,
+"baseValue": 17000,
+"collectorValue": 30000,
+"maintenanceCost": 450,
+"compat": {
+"wheelSizes": [
+14,
+15
+]
+},
+"visual": {
+"paletteDefault": "#b4121b",
+"features": []
+},
+"collections": [
+"sicak_hatch_kulubu"
+]
+},
+{
+"id": "tundra_kodiak_2012",
+"brand": "Tundra",
+"model": "Kodiak",
+"trim": "Trail",
+"year": 2012,
+"body": "suv",
+"category": "SUV",
+"era": "2010s",
+"rarity": 1,
+"productionCount": 310000,
+"engine": {
+"type": "dizel",
+"displacementL": 3.0,
+"aspiration": "turbo",
+"hp": 245,
+"torqueNm": 600
+},
+"drivetrain": "4WD",
+"transmission": {
+"type": "otomatik",
+"gears": 8
+},
+"weightKg": 2300,
+"weightDistFront": 55,
+"perf": {
+"accel0to100": 8.2,
+"topSpeedKmh": 210,
+"handling": 42,
+"braking": 55
+},
+"consumption": 9.0,
+"tuningPotential": 45,
+"baseValue": 26000,
+"collectorValue": 26000,
+"maintenanceCost": 650,
+"compat": {
+"wheelSizes": [
+18,
+20
+]
+},
+"visual": {
+"paletteDefault": "#5c6b4a",
+"features": [
+"rack"
+]
+},
+"collections": [
+"is_atlari"
+]
+},
+{
+"id": "voltara_ion_2023",
+"brand": "Voltara",
+"model": "Ion",
+"trim": "Long Range",
+"year": 2023,
+"body": "sedan",
+"category": "Elektrikli",
+"era": "2020s",
+"rarity": 1,
+"productionCount": 250000,
+"engine": {
+"type": "elektrik",
+"displacementL": 0,
+"aspiration": "çift motor",
+"hp": 480,
+"torqueNm": 660
+},
+"drivetrain": "AWD",
+"transmission": {
+"type": "tek vites",
+"gears": 1
+},
+"weightKg": 1850,
+"weightDistFront": 49,
+"perf": {
+"accel0to100": 4.2,
+"topSpeedKmh": 225,
+"handling": 70,
+"braking": 76
+},
+"consumption": 16.0,
+"tuningPotential": 40,
+"baseValue": 52000,
+"collectorValue": 52000,
+"maintenanceCost": 500,
+"compat": {
+"wheelSizes": [
+19,
+20
+]
+},
+"visual": {
+"paletteDefault": "#dfe6ee",
+"features": []
+},
+"collections": [
+"akim"
+]
+},
+{
+"id": "voltara_arc_2024",
+"brand": "Voltara",
+"model": "Arc",
+"trim": "Plaid",
+"year": 2024,
+"body": "super",
+"category": "Elektrikli",
+"era": "2020s",
+"rarity": 3,
+"productionCount": 1500,
+"engine": {
+"type": "elektrik",
+"displacementL": 0,
+"aspiration": "üç motor",
+"hp": 1020,
+"torqueNm": 1400
+},
+"drivetrain": "AWD",
+"transmission": {
+"type": "tek vites",
+"gears": 1
+},
+"weightKg": 2050,
+"weightDistFront": 48,
+"perf": {
+"accel0to100": 2.1,
+"topSpeedKmh": 320,
+"handling": 82,
+"braking": 88
+},
+"consumption": 20.0,
+"tuningPotential": 35,
+"baseValue": 240000,
+"collectorValue": 260000,
+"maintenanceCost": 3000,
+"compat": {
+"wheelSizes": [
+21
+]
+},
+"visual": {
+"paletteDefault": "#101418",
+"features": [
+"lowroof",
+"splitter"
+]
+},
+"collections": [
+"akim"
+]
+},
+{
+"id": "kiryu_circuit_1991",
+"brand": "Kiryu",
+"model": "RZ-7 GT",
+"trim": "Grup A yarış aracı",
+"year": 1991,
+"body": "race",
+"category": "Yarış",
+"era": "90s",
+"rarity": 5,
+"productionCount": 12,
+"engine": {
+"type": "rotary",
+"displacementL": 2.6,
+"aspiration": "atmosferik 4-rotor",
+"hp": 700,
+"torqueNm": 608
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "sekansiyel",
+"gears": 5
+},
+"weightKg": 830,
+"weightDistFront": 48,
+"perf": {
+"accel0to100": 3.1,
+"topSpeedKmh": 330,
+"handling": 99,
+"braking": 97
+},
+"consumption": 45.0,
+"tuningPotential": 10,
+"baseValue": 2200000,
+"collectorValue": 3500000,
+"maintenanceCost": 60000,
+"compat": {
+"wheelSizes": [
+18
+]
+},
+"visual": {
+"paletteDefault": "#ff8c00",
+"features": [
+"widebody",
+"splitter"
+]
+},
+"collections": [
+"rotary_efsaneleri"
+]
+},
+{
+"id": "meridian_cutlass_1987",
+"brand": "Meridian",
+"model": "Cutter",
+"trim": "GNX Turbo",
+"year": 1987,
+"body": "muscle",
+"category": "Muscle",
+"era": "80s",
+"rarity": 4,
+"productionCount": 547,
+"engine": {
+"type": "benzin V6",
+"displacementL": 3.8,
+"aspiration": "turbo",
+"hp": 276,
+"torqueNm": 488
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "otomatik",
+"gears": 4
+},
+"weightKg": 1600,
+"weightDistFront": 55,
+"perf": {
+"accel0to100": 4.9,
+"topSpeedKmh": 200,
+"handling": 50,
+"braking": 48
+},
+"consumption": 14.0,
+"tuningPotential": 75,
+"baseValue": 130000,
+"collectorValue": 210000,
+"maintenanceCost": 2200,
+"compat": {
+"wheelSizes": [
+16,
+17
+]
+},
+"visual": {
+"paletteDefault": "#0a0a0a",
+"features": [
+"lowroof"
+]
+},
+"collections": [
+"buyuk_blok"
+]
+},
+{
+"id": "lindqvist_s900_1995",
+"brand": "Lindqvist",
+"model": "S900",
+"trim": "Aero",
+"year": 1995,
+"body": "wagon",
+"category": "Station Wagon",
+"era": "90s",
+"rarity": 2,
+"productionCount": 30000,
+"engine": {
+"type": "benzin",
+"displacementL": 2.3,
+"aspiration": "turbo",
+"hp": 225,
+"torqueNm": 340
+},
+"drivetrain": "FWD",
+"transmission": {
+"type": "manuel",
+"gears": 5
+},
+"weightKg": 1500,
+"weightDistFront": 62,
+"perf": {
+"accel0to100": 6.9,
+"topSpeedKmh": 240,
+"handling": 58,
+"braking": 60
+},
+"consumption": 9.5,
+"tuningPotential": 78,
+"baseValue": 13000,
+"collectorValue": 22000,
+"maintenanceCost": 550,
+"compat": {
+"wheelSizes": [
+16,
+17
+]
+},
+"visual": {
+"paletteDefault": "#8c1c2b",
+"features": [
+"rack"
+]
+},
+"collections": [
+"aile_atleti"
+]
+},
+{
+"id": "sakura_mochi_2018",
+"brand": "Sakura Micro",
+"model": "Mochi",
+"trim": "Dolce",
+"year": 2018,
+"body": "kei",
+"category": "Ekonomik",
+"era": "2010s",
+"rarity": 1,
+"productionCount": 320000,
+"engine": {
+"type": "benzin",
+"displacementL": 0.66,
+"aspiration": "atmosferik",
+"hp": 52,
+"torqueNm": 60
+},
+"drivetrain": "FWD",
+"transmission": {
+"type": "CVT",
+"gears": 1
+},
+"weightKg": 780,
+"weightDistFront": 63,
+"perf": {
+"accel0to100": 15.5,
+"topSpeedKmh": 130,
+"handling": 50,
+"braking": 50
+},
+"consumption": 4.2,
+"tuningPotential": 30,
+"baseValue": 7800,
+"collectorValue": 7800,
+"maintenanceCost": 150,
+"compat": {
+"wheelSizes": [
+13,
+14
+]
+},
+"visual": {
+"paletteDefault": "#f7b6c2",
+"features": []
+},
+"collections": [
+"sehir_dostu",
+"kucuk_devler"
+]
+},
+{
+"id": "sakura_tanto_1995",
+"brand": "Sakura Micro",
+"model": "Tanto",
+"trim": "Turbo-R",
+"year": 1995,
+"body": "kei",
+"category": "JDM",
+"era": "90s",
+"rarity": 2,
+"productionCount": 41000,
+"engine": {
+"type": "benzin",
+"displacementL": 0.66,
+"aspiration": "turbo",
+"hp": 64,
+"torqueNm": 100
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "manuel",
+"gears": 5
+},
+"weightKg": 720,
+"weightDistFront": 52,
+"perf": {
+"accel0to100": 10.9,
+"topSpeedKmh": 140,
+"handling": 78,
+"braking": 58
+},
+"consumption": 5.8,
+"tuningPotential": 80,
+"baseValue": 14000,
+"collectorValue": 26000,
+"maintenanceCost": 400,
+"compat": {
+"wheelSizes": [
+13,
+14
+]
+},
+"visual": {
+"paletteDefault": "#1d4ed8",
+"features": [
+"lowroof",
+"lip"
+]
+},
+"collections": [
+"kucuk_devler",
+"kiryu_altin_cag"
+]
+},
+{
+"id": "hollis_lark_1998",
+"brand": "Hollis & Ward",
+"model": "Lark",
+"trim": "Roadster 1.8",
+"year": 1998,
+"body": "roadster",
+"category": "İngiliz",
+"era": "90s",
+"rarity": 2,
+"productionCount": 120000,
+"engine": {
+"type": "benzin",
+"displacementL": 1.8,
+"aspiration": "atmosferik",
+"hp": 140,
+"torqueNm": 166
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "manuel",
+"gears": 5
+},
+"weightKg": 1000,
+"weightDistFront": 51,
+"perf": {
+"accel0to100": 8.2,
+"topSpeedKmh": 210,
+"handling": 86,
+"braking": 62
+},
+"consumption": 7.9,
+"tuningPotential": 70,
+"baseValue": 13000,
+"collectorValue": 20000,
+"maintenanceCost": 480,
+"compat": {
+"wheelSizes": [
+15,
+16
+]
+},
+"visual": {
+"paletteDefault": "#0b5d3b",
+"features": []
+},
+"collections": [
+"ustu_acik",
+"ingiliz_bahcesi"
+]
+},
+{
+"id": "kiryu_kaze_1990",
+"brand": "Kiryu",
+"model": "Kaze",
+"trim": "Roadster",
+"year": 1990,
+"body": "roadster",
+"category": "JDM",
+"era": "90s",
+"rarity": 2,
+"productionCount": 230000,
+"engine": {
+"type": "benzin",
+"displacementL": 1.6,
+"aspiration": "atmosferik",
+"hp": 116,
+"torqueNm": 136
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "manuel",
+"gears": 5
+},
+"weightKg": 950,
+"weightDistFront": 52,
+"perf": {
+"accel0to100": 8.9,
+"topSpeedKmh": 195,
+"handling": 88,
+"braking": 60
+},
+"consumption": 7.2,
+"tuningPotential": 75,
+"baseValue": 12000,
+"collectorValue": 22000,
+"maintenanceCost": 420,
+"compat": {
+"wheelSizes": [
+14,
+15
+]
+},
+"visual": {
+"paletteDefault": "#c8102e",
+"features": [],
+"light": "popup"
+},
+"collections": [
+"ustu_acik",
+"kiryu_altin_cag"
+]
+},
+{
+"id": "nordvik_boxer_2015",
+"brand": "Nordvik",
+"model": "Boxer",
+"trim": "Panelvan L2",
+"year": 2015,
+"body": "van",
+"category": "Ticari",
+"era": "2010s",
+"rarity": 1,
+"productionCount": 210000,
+"engine": {
+"type": "dizel",
+"displacementL": 2.0,
+"aspiration": "turbo",
+"hp": 130,
+"torqueNm": 330
+},
+"drivetrain": "FWD",
+"transmission": {
+"type": "manuel",
+"gears": 6
+},
+"weightKg": 1900,
+"weightDistFront": 58,
+"perf": {
+"accel0to100": 12.5,
+"topSpeedKmh": 160,
+"handling": 38,
+"braking": 52
+},
+"consumption": 7.0,
+"tuningPotential": 30,
+"baseValue": 16000,
+"collectorValue": 16000,
+"maintenanceCost": 320,
+"compat": {
+"wheelSizes": [
+16
+]
+},
+"visual": {
+"paletteDefault": "#f4f4f2",
+"features": []
+},
+"collections": [
+"is_atlari",
+"kutu_kafalar"
+]
+},
+{
+"id": "chevalier_camion_1979",
+"brand": "Chevalier",
+"model": "Camion",
+"trim": "Type H",
+"year": 1979,
+"body": "van",
+"category": "Klasik",
+"era": "70s",
+"rarity": 3,
+"productionCount": 14000,
+"engine": {
+"type": "benzin",
+"displacementL": 1.6,
+"aspiration": "atmosferik",
+"hp": 58,
+"torqueNm": 110
+},
+"drivetrain": "FWD",
+"transmission": {
+"type": "manuel",
+"gears": 3
+},
+"weightKg": 1350,
+"weightDistFront": 60,
+"perf": {
+"accel0to100": 28.0,
+"topSpeedKmh": 100,
+"handling": 30,
+"braking": 32
+},
+"consumption": 11.0,
+"tuningPotential": 25,
+"baseValue": 18000,
+"collectorValue": 42000,
+"maintenanceCost": 650,
+"compat": {
+"wheelSizes": [
+14
+]
+},
+"visual": {
+"paletteDefault": "#9aa3ad",
+"features": [
+"rack"
+]
+},
+"collections": [
+"kutu_kafalar"
+]
+},
+{
+"id": "baskerville_moor_1988",
+"brand": "Baskerville",
+"model": "Moor",
+"trim": "90 Hardtop",
+"year": 1988,
+"body": "offroad",
+"category": "Arazi",
+"era": "80s",
+"rarity": 2,
+"productionCount": 90000,
+"engine": {
+"type": "dizel",
+"displacementL": 2.5,
+"aspiration": "turbo",
+"hp": 85,
+"torqueNm": 200
+},
+"drivetrain": "4WD",
+"transmission": {
+"type": "manuel",
+"gears": 5
+},
+"weightKg": 1900,
+"weightDistFront": 54,
+"perf": {
+"accel0to100": 18.0,
+"topSpeedKmh": 130,
+"handling": 35,
+"braking": 40
+},
+"consumption": 10.5,
+"tuningPotential": 50,
+"baseValue": 21000,
+"collectorValue": 38000,
+"maintenanceCost": 700,
+"compat": {
+"wheelSizes": [
+16
+]
+},
+"visual": {
+"paletteDefault": "#5c6b4a",
+"features": [
+"spare",
+"rack"
+]
+},
+"collections": [
+"camur_sevenler",
+"ingiliz_bahcesi"
+]
+},
+{
+"id": "tundra_ridge_2021",
+"brand": "Tundra",
+"model": "Ridge",
+"trim": "Baja Edition",
+"year": 2021,
+"body": "offroad",
+"category": "Arazi",
+"era": "2020s",
+"rarity": 2,
+"productionCount": 45000,
+"engine": {
+"type": "benzin V6",
+"displacementL": 3.0,
+"aspiration": "twin-turbo",
+"hp": 400,
+"torqueNm": 650
+},
+"drivetrain": "4WD",
+"transmission": {
+"type": "otomatik",
+"gears": 10
+},
+"weightKg": 2400,
+"weightDistFront": 56,
+"perf": {
+"accel0to100": 5.9,
+"topSpeedKmh": 180,
+"handling": 45,
+"braking": 52
+},
+"consumption": 14.0,
+"tuningPotential": 60,
+"baseValue": 62000,
+"collectorValue": 70000,
+"maintenanceCost": 1300,
+"compat": {
+"wheelSizes": [
+17,
+18
+]
+},
+"visual": {
+"paletteDefault": "#e07b00",
+"features": [
+"lightbar",
+"lifted",
+"bigwheels"
+]
+},
+"collections": [
+"camur_sevenler",
+"is_atlari"
+]
+},
+{
+"id": "atlas_hauler_2010",
+"brand": "Atlas Motor",
+"model": "Hauler",
+"trim": "7.5t Kasa",
+"year": 2010,
+"body": "truck",
+"category": "Ticari",
+"era": "2010s",
+"rarity": 1,
+"productionCount": 60000,
+"engine": {
+"type": "dizel",
+"displacementL": 4.5,
+"aspiration": "turbo",
+"hp": 180,
+"torqueNm": 700
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "manuel",
+"gears": 6
+},
+"weightKg": 4200,
+"weightDistFront": 60,
+"perf": {
+"accel0to100": 22.0,
+"topSpeedKmh": 110,
+"handling": 20,
+"braking": 45
+},
+"consumption": 16.0,
+"tuningPotential": 15,
+"baseValue": 24000,
+"collectorValue": 24000,
+"maintenanceCost": 900,
+"compat": {
+"wheelSizes": [
+17
+]
+},
+"visual": {
+"paletteDefault": "#c46a1a",
+"features": []
+},
+"collections": [
+"kutu_kafalar",
+"is_atlari"
+]
+},
+{
+"id": "rheinwerk_kaiser_2019",
+"brand": "Rheinwerk",
+"model": "Kaiser",
+"trim": "Hypersport",
+"year": 2019,
+"body": "hyper",
+"category": "Hiper",
+"era": "2010s",
+"rarity": 5,
+"productionCount": 500,
+"engine": {
+"type": "benzin W16",
+"displacementL": 8.0,
+"aspiration": "quad-turbo",
+"hp": 1500,
+"torqueNm": 1600
+},
+"drivetrain": "AWD",
+"transmission": {
+"type": "çift kavramalı",
+"gears": 7
+},
+"weightKg": 1995,
+"weightDistFront": 44,
+"perf": {
+"accel0to100": 2.4,
+"topSpeedKmh": 420,
+"handling": 92,
+"braking": 96
+},
+"consumption": 22.0,
+"tuningPotential": 20,
+"baseValue": 2800000,
+"collectorValue": 3400000,
+"maintenanceCost": 55000,
+"compat": {
+"wheelSizes": [
+20,
+21
+]
+},
+"visual": {
+"paletteDefault": "#1f2a44",
+"features": [
+"splitter",
+"wing"
+]
+},
+"collections": [
+"atmosferik_sekizler"
+]
+},
+{
+"id": "meridian_striker_1970_race",
+"brand": "Meridian",
+"model": "Striker",
+"trim": "Trans-Am yarış aracı",
+"year": 1970,
+"body": "race",
+"category": "Yarış",
+"era": "70s",
+"rarity": 5,
+"productionCount": 20,
+"engine": {
+"type": "benzin V8",
+"displacementL": 5.0,
+"aspiration": "atmosferik",
+"hp": 460,
+"torqueNm": 500
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "manuel",
+"gears": 4
+},
+"weightKg": 1450,
+"weightDistFront": 54,
+"perf": {
+"accel0to100": 4.8,
+"topSpeedKmh": 260,
+"handling": 80,
+"braking": 74
+},
+"consumption": 28.0,
+"tuningPotential": 10,
+"baseValue": 480000,
+"collectorValue": 900000,
+"maintenanceCost": 15000,
+"compat": {
+"wheelSizes": [
+15
+]
+},
+"visual": {
+"paletteDefault": "#f2c230",
+"features": [
+"number",
+"stripes-dark",
+"widebody"
+]
+},
+"collections": [
+"buyuk_blok"
+]
+},
+{
+"id": "meridian_falcon_2015",
+"brand": "Meridian",
+"model": "Falcon",
+"trim": "GT 5.0",
+"year": 2015,
+"body": "muscle",
+"category": "Muscle",
+"era": "2010s",
+"rarity": 1,
+"productionCount": 150000,
+"engine": {
+"type": "benzin V8",
+"displacementL": 5.0,
+"aspiration": "atmosferik",
+"hp": 435,
+"torqueNm": 542
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "manuel",
+"gears": 6
+},
+"weightKg": 1680,
+"weightDistFront": 54,
+"perf": {
+"accel0to100": 4.5,
+"topSpeedKmh": 250,
+"handling": 74,
+"braking": 78
+},
+"consumption": 13.5,
+"tuningPotential": 85,
+"baseValue": 38000,
+"collectorValue": 42000,
+"maintenanceCost": 1100,
+"compat": {
+"wheelSizes": [
+18,
+19
+]
+},
+"visual": {
+"paletteDefault": "#1d4ed8",
+"features": [
+"stripes"
+]
+},
+"collections": [
+"buyuk_blok"
+]
+},
+{
+"id": "kiryu_tenshi_2024",
+"brand": "Kiryu",
+"model": "Tenshi",
+"trim": "Hybrid GT",
+"year": 2024,
+"body": "super",
+"category": "Süper",
+"era": "2020s",
+"rarity": 3,
+"productionCount": 2400,
+"engine": {
+"type": "hibrit V6",
+"displacementL": 3.5,
+"aspiration": "twin-turbo + elektrik",
+"hp": 600,
+"torqueNm": 700
+},
+"drivetrain": "AWD",
+"transmission": {
+"type": "çift kavramalı",
+"gears": 8
+},
+"weightKg": 1700,
+"weightDistFront": 44,
+"perf": {
+"accel0to100": 2.9,
+"topSpeedKmh": 320,
+"handling": 93,
+"braking": 94
+},
+"consumption": 10.0,
+"tuningPotential": 40,
+"baseValue": 220000,
+"collectorValue": 260000,
+"maintenanceCost": 6000,
+"compat": {
+"wheelSizes": [
+19,
+20
+]
+},
+"visual": {
+"paletteDefault": "#e8e4d8",
+"features": [
+"splitter",
+"lip"
+]
+},
+"collections": [
+"kiryu_altin_cag"
+]
+},
+{
+"id": "rheinwerk_alpen_2020",
+"brand": "Rheinwerk",
+"model": "Alpen",
+"trim": "X-Drive 50",
+"year": 2020,
+"body": "suv",
+"category": "SUV",
+"era": "2020s",
+"rarity": 1,
+"productionCount": 180000,
+"engine": {
+"type": "benzin",
+"displacementL": 3.0,
+"aspiration": "turbo",
+"hp": 340,
+"torqueNm": 450
+},
+"drivetrain": "AWD",
+"transmission": {
+"type": "otomatik",
+"gears": 8
+},
+"weightKg": 2150,
+"weightDistFront": 53,
+"perf": {
+"accel0to100": 5.5,
+"topSpeedKmh": 250,
+"handling": 60,
+"braking": 70
+},
+"consumption": 9.5,
+"tuningPotential": 45,
+"baseValue": 72000,
+"collectorValue": 72000,
+"maintenanceCost": 1500,
+"compat": {
+"wheelSizes": [
+19,
+20
+]
+},
+"visual": {
+"paletteDefault": "#101418",
+"features": [
+"rack"
+]
+},
+"collections": []
+},
+{
+"id": "meridian_comet_1957",
+"brand": "Meridian",
+"model": "Comet",
+"trim": "Bel Coupe",
+"year": 1957,
+"body": "classic",
+"category": "Klasik",
+"era": "50s",
+"rarity": 3,
+"productionCount": 80000,
+"engine": {
+"type": "benzin V8",
+"displacementL": 4.6,
+"aspiration": "atmosferik",
+"hp": 185,
+"torqueNm": 380
+},
+"drivetrain": "RWD",
+"transmission": {
+"type": "otomatik",
+"gears": 2
+},
+"weightKg": 1600,
+"weightDistFront": 56,
+"perf": {
+"accel0to100": 11.0,
+"topSpeedKmh": 170,
+"handling": 40,
+"braking": 35
+},
+"consumption": 17.0,
+"tuningPotential": 55,
+"baseValue": 60000,
+"collectorValue": 110000,
+"maintenanceCost": 1400,
+"compat": {
+"wheelSizes": [
+14,
+15
+]
+},
+"visual": {
+"paletteDefault": "#2bb5a0",
+"features": [
+"whitewall"
+]
+},
+"collections": [
+"buyuk_blok"
+]
+},
+{
+"id": "orbis_nova_2024",
+"brand": "Orbis",
+"model": "Nova",
+"trim": "e-City",
+"year": 2024,
+"body": "hatch",
+"category": "Elektrikli",
+"era": "2020s",
+"rarity": 1,
+"productionCount": 90000,
+"engine": {
+"type": "elektrik",
+"displacementL": 0,
+"aspiration": "tek motor",
+"hp": 150,
+"torqueNm": 245
+},
+"drivetrain": "FWD",
+"transmission": {
+"type": "tek vites",
+"gears": 1
+},
+"weightKg": 1450,
+"weightDistFront": 60,
+"perf": {
+"accel0to100": 8.5,
+"topSpeedKmh": 150,
+"handling": 56,
+"braking": 62
+},
+"consumption": 14.5,
+"tuningPotential": 35,
+"baseValue": 27000,
+"collectorValue": 27000,
+"maintenanceCost": 260,
+"compat": {
+"wheelSizes": [
+16,
+17
+]
+},
+"visual": {
+"paletteDefault": "#5fb3e6",
+"features": []
+},
+"collections": [
+"akim",
+"sehir_dostu"
+]
+},
+{
+"id": "lindqvist_polar_2023",
+"brand": "Lindqvist",
+"model": "Polar",
+"trim": "Recharge",
+"year": 2023,
+"body": "wagon",
+"category": "Elektrikli",
+"era": "2020s",
+"rarity": 2,
+"productionCount": 30000,
+"engine": {
+"type": "elektrik",
+"displacementL": 0,
+"aspiration": "çift motor",
+"hp": 408,
+"torqueNm": 660
+},
+"drivetrain": "AWD",
+"transmission": {
+"type": "tek vites",
+"gears": 1
+},
+"weightKg": 2100,
+"weightDistFront": 50,
+"perf": {
+"accel0to100": 4.7,
+"topSpeedKmh": 180,
+"handling": 66,
+"braking": 72
+},
+"consumption": 18.0,
+"tuningPotential": 35,
+"baseValue": 68000,
+"collectorValue": 70000,
+"maintenanceCost": 600,
+"compat": {
+"wheelSizes": [
+19,
+20
+]
+},
+"visual": {
+"paletteDefault": "#2f4858",
+"features": [
+"rack"
+]
+},
+"collections": [
+"aile_atleti",
+"akim"
+]
+}
+]

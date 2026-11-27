@@ -1,0 +1,41 @@
+[
+ {
+  "id": "liman", "name": "Liman Döngüsü", "theme": "port", "desc": "Gece, konteyner limanı, neon. Uzun düzlükler ve iki keskin şikan; güç kazanır.",
+  "laps": 3, "width": 14, "surface": "asfalt", "grip": 1.0, "offGrip": 0.55, "refLap": 58,
+  "sky": "#0b1020", "fog": "#101a30", "ground": "#1d2430", "road": "#2b2f36", "line": "#e8c15a", "lightColor": "#ffb347", "ambient": 0.55,
+  "points": [[0,0],[120,0],[260,-6],[380,0],[430,40],[400,90],[300,96],[240,130],[260,190],[360,200],[460,180],[520,120],[600,100],[640,160],[600,230],[480,260],[320,250],[180,262],[60,240],[-20,180],[-40,90],[-10,30]]
+ },
+ {
+  "id": "bogaz", "name": "Boğaz Tepeleri", "theme": "coast", "desc": "Gün batımı, sahil ve tepe yolu. Kıvrımlı, iniş çıkışlı; yol tutuş kazanır.",
+  "laps": 3, "width": 12, "surface": "asfalt", "grip": 1.0, "offGrip": 0.5, "refLap": 74,
+  "sky": "#f3a25a", "fog": "#f7c48a", "ground": "#6f8f5a", "road": "#3a3d44", "line": "#f4f4f2", "lightColor": "#ffd9a0", "ambient": 0.75,
+  "elevation": [[0,0],[0.15,10],[0.3,4],[0.45,18],[0.6,8],[0.75,22],[0.9,6]],
+  "points": [[0,0],[90,-20],[170,-70],[240,-60],[280,0],[250,70],[300,130],[400,120],[460,60],[540,50],[600,110],[580,190],[500,230],[420,210],[360,260],[290,320],[200,310],[140,250],[60,230],[-30,260],[-90,200],[-80,110],[-40,40]]
+ },
+ {
+  "id": "col", "name": "Çöl Otoyolu", "theme": "desert", "desc": "Gündüz, kum fırtınası. En uzun düzlükler ve geniş virajlar; azami hız kazanır.",
+  "laps": 3, "width": 16, "surface": "asfalt", "grip": 0.95, "offGrip": 0.4, "refLap": 86,
+  "sky": "#e9c98a", "fog": "#e4bd7a", "ground": "#c9a05a", "road": "#4a4440", "line": "#f4f4f2", "lightColor": "#fff2d0", "ambient": 0.9,
+  "points": [[0,0],[300,0],[600,0],[850,-20],[1000,40],[1040,160],[960,260],[800,300],[500,310],[250,300],[80,240],[-120,260],[-260,200],[-280,80],[-180,0],[-90,-10]]
+ },
+ {
+  "id": "dag", "name": "Dağ Geçidi", "theme": "mountain", "desc": "Sis, ormanlı dağ yolu, 11 firkete. Fren ve drift kazanır.",
+  "laps": 3, "width": 11, "surface": "ıslak asfalt", "grip": 0.82, "offGrip": 0.45, "refLap": 80,
+  "sky": "#8ea2b4", "fog": "#a9b8c6", "ground": "#3f5a3e", "road": "#2f3237", "line": "#e8c15a", "lightColor": "#dfe8f0", "ambient": 0.7,
+  "elevation": [[0,0],[0.12,14],[0.25,28],[0.4,38],[0.5,30],[0.65,42],[0.8,20],[0.92,6]],
+  "points": [[0,0],[80,-10],[110,-60],[60,-100],[120,-140],[200,-120],[190,-60],[260,-30],[330,-70],[310,-140],[380,-170],[440,-120],[420,-50],[480,0],[520,60],[460,110],[380,90],[330,150],[380,210],[300,250],[210,220],[150,270],[60,250],[20,180],[-60,150],[-80,70],[-30,20]]
+ },
+ {
+  "id": "sehir", "name": "Eski Şehir Sokakları", "theme": "city", "desc": "Yağmur, dar taş sokaklar, 90°'lik köşeler. Hafif ve çevik araçlar kazanır.",
+  "laps": 3, "width": 9, "surface": "parke taşı", "grip": 0.78, "offGrip": 0.35, "refLap": 62,
+  "sky": "#2a2f3a", "fog": "#3a4050", "ground": "#2b2b2e", "road": "#45474d", "line": "#e8e4d8", "lightColor": "#ffe0a0", "ambient": 0.5,
+  "points": [[0,0],[140,0],[140,90],[240,90],[240,-40],[360,-40],[360,60],[460,60],[460,180],[320,180],[320,120],[200,120],[200,220],[60,220],[60,140],[-60,140],[-60,40]]
+ },
+ {
+  "id": "oval", "name": "Oval Pist", "theme": "stadium", "desc": "Stadyum ışıkları, yüksek eğimli oval. Çekiş ve azami hız; sanat yok, cesaret var.",
+  "laps": 4, "width": 18, "surface": "beton", "grip": 1.05, "offGrip": 0.5, "refLap": 34,
+  "sky": "#0f1422", "fog": "#161c2c", "ground": "#2c6b3a", "road": "#5a5c62", "line": "#f4f4f2", "lightColor": "#ffffff", "ambient": 0.65,
+  "banking": 0.35,
+  "points": [[0,0],[200,0],[400,0],[520,30],[580,110],[520,190],[400,220],[200,220],[0,220],[-120,190],[-180,110],[-120,30]]
+ }
+]
