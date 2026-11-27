@@ -167,6 +167,8 @@
       else if (side === "w") W.reserved.push({ x: (bl.x0 + x - w / 2) / 2, z: z, hx: (x - w / 2 - bl.x0) / 2, hz: d / 2 + 4 });
       else W.reserved.push({ x: (bl.x1 + x + w / 2) / 2, z: z, hx: (bl.x1 - x - w / 2) / 2, hz: d / 2 + 4 });
       var pl = Object.assign({ x: door[0], z: door[1], radius: 4.5, spawn: spawn, building: b.id, face: side }, place);
+      if (pl.out === undefined) pl.out = hd;
+      if (pl.type === "career") { pl.interior = "isyeri"; pl.employer = pl.employer || pl.name.split(" · ")[0]; }
       W.places.push(pl); return pl;
     }
     special(blocks["0,3"], "n", 0.12, 36, 24, 9, { id: "garaj", type: "garaj", name: "Ev Garajı", icon: "🏠", color: "#c46a1a", kind: "garage", desc: "Araçlarını çıkar, günü bitir, garaj ekranını aç." });
@@ -179,6 +181,7 @@
     special(blocks.s0, "n", 0.3, 40, 26, 9, { id: "tamir", type: "career", career: "tamir", name: "Usta Tamirhane", icon: "🔧", color: "#b4121b", kind: "workshop", desc: "Tamir işleri; aracının hasarını onar." });
     special(blocks.s1, "n", 0.15, 34, 24, 9, { id: "boya", type: "career", career: "boya", name: "Renk Boyahane", icon: "🎨", color: "#e07b00", kind: "workshop", desc: "Boya ve kaporta işleri." });
     special(blocks.s1, "n", 0.85, 34, 24, 10, { id: "tuning", type: "career", career: "tuning", name: "Turbo Garaj · Dyno", icon: "⚙️", color: "#101418", kind: "workshop", screen: "modifiye", desc: "Dyno işleri ve modifiye merkezi." });
+    special(blocks.s2, "n", 0.85, 30, 22, 8, { id: "lastik", type: "career", career: "lastik", name: "Hızlı Lastik", icon: "🛞", color: "#2b6cd6", kind: "workshop", desc: "Lastik değişimi, balans; bijonları yıldız sırasıyla sık." });
     special(blocks.s2, "n", 0.3, 40, 26, 8, { id: "cekici", type: "career", career: "cekici", name: "Çekici Deposu", icon: "🚛", color: "#5b6670", kind: "depot", fore: 28, desc: "Yolda kalanları çek, depoya getir." });
     // Stadyum (Vault Circuit) ve havaalanı
     building(-420, -170, 170, 130, 22, "stadium", "bati", { place: "circuit", sign: "VAULT CIRCUIT", color: "#c46a1a" });

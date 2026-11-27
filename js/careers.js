@@ -39,6 +39,16 @@
         { id: "triger", title: "Triger ve su pompası", hours: 4, pay: [2200, 3000], diff: 3, minLevel: 3, cost: 0.4 },
         { id: "motor", title: "Motor revizyonu", hours: 8, pay: [7000, 10000], diff: 4, minLevel: 4, cost: 0.45 }
       ] },
+    { id: "lastik", name: "Lastikçi", short: "Lastik", desc: "Bijon sök, lastik tak, yıldız sırasıyla sık. Hızlı ve sağlam iş.", req: {},
+      perks: [{ level: 1, text: "Lastik değişimi ve balans işleri" }, { level: 2, text: "Kendi aracına lastik değişimi bedava (jant boyu değişimi dahil)" }, { level: 3, text: "Lastik işleri 1 saat daha kısa" }, { level: 4, text: "Yarış lastiği montajı: +%20 ücret" }, { level: 5, text: "Lastik Dükkânı açılabilir" }],
+      business: { name: "Lastik Dükkânı", price: 30000, income: 2200 },
+      templates: [
+        { id: "degisim", title: "Lastik değişimi", hours: 1, pay: [300, 480], diff: 1, minLevel: 1 },
+        { id: "mevsim", title: "Mevsimlik lastik değişimi", hours: 2, pay: [500, 800], diff: 1, minLevel: 1 },
+        { id: "balans", title: "Balans ve rot ayarı", hours: 2, pay: [700, 1000], diff: 2, minLevel: 2 },
+        { id: "yaris", title: "Yarış lastiği montajı", hours: 2, pay: [1200, 1800], diff: 3, minLevel: 3 },
+        { id: "filo", title: "Filo lastik servisi", hours: 5, pay: [2600, 3600], diff: 3, minLevel: 4 }
+      ] },
     { id: "galeri", name: "2. El Pazarlamacı", short: "Galeri", desc: "Al, sat, pazarlık et. Müşteriye doğru aracı bul.", req: {},
       perks: [{ level: 1, text: "Müşteri sözleşmeleri: istenen aracı bul, teslim et, kârı cebe at" }, { level: 2, text: "Pazarlıkta +%5 esneklik" }, { level: 3, text: "Araç satış komisyonu %8 → %4" }, { level: 4, text: "İkinci el pazarında +4 ilan; 3 eşzamanlı sözleşme" }, { level: 5, text: "Galeri açılabilir" }],
       business: { name: "Galeri", price: 120000, income: 8000 },
@@ -133,7 +143,7 @@
     // Meslek kilidi: neden kapalı?
     function lockReason(state, def) {
       var q = def.req || {};
-      if (q.tool && !hasTool(state, q.tool)) return { reason: def.tool.name + " gerekir (" + fmt(def.tool.price) + ")", tool: def.tool };
+      if (q.tool && !hasTool(state, q.tool) && !(state.employment && state.employment[def.id])) return { reason: def.tool.name + " gerekir (" + fmt(def.tool.price) + ")", tool: def.tool };
       if (q.career && level(state, q.career.id) < q.career.level) return { reason: byId[q.career.id].name + " " + LEVEL_NAMES[q.career.level - 1] + " (seviye " + q.career.level + ") gerekir" };
       if (q.anyCareer && !q.anyCareer.some(function (x) { return level(state, x.id) >= x.level; })) return { reason: q.anyCareer.map(function (x) { return byId[x.id].name + " seviye " + x.level; }).join(" veya ") + " gerekir" };
       if (q.ownCar && !drivableCars(state).length) return { reason: "Çalışır durumda (motor ≥ 40) kendi aracın olmalı" };
@@ -198,6 +208,8 @@
           if (tpl.cost) { job.cost = round(job.pay * tpl.cost / 10) * 10; job.note = "Parça/malzeme " + fmt(job.cost) + " peşin; başarısız olursan geri gelmez"; }
           if (def.id === "cekici" && !towVehicle(state)) { job.rental = def.rental; }
           if (def.id === "yikama" && lvl >= 4) job.hours = Math.max(1, job.hours - 1);
+          if (def.id === "lastik" && lvl >= 3) job.hours = Math.max(1, job.hours - 1);
+          var emp0 = state.employment && state.employment[def.id]; if (emp0) { job.employee = emp0.rank; if (job.pay && job.kind !== "contract") job.pay = round(job.pay * (1 + 0.1 * emp0.rank) / 10) * 10; if (job.basePay) job.basePay = round(job.basePay * (1 + 0.1 * emp0.rank)); }
           if (def.id === "cekici" && lvl >= 4) job.hours = Math.max(1, job.hours - 1);
           if (taken.indexOf(id) < 0) out.push(job);
         }
@@ -292,7 +304,7 @@
       return Object.assign({ ok: true, success: ok, money: pay + tip - upfront, xp: xp, text: text, levelUp: res.levelUp }, {});
     }
     // ---- 3B atölye ve sürüş oturumları: sonuç şansa değil, oyuncunun yaptığı işe bağlıdır ----
-    var SCENE_BY_CAREER = { yikama: "wash", boya: "paint", tamir: "repair", tuning: "dyno", ekspertiz: "inspect", galeri: "showroom", cekici: "drive", sofor: "drive" };
+    var SCENE_BY_CAREER = { lastik: "tire", yikama: "wash", boya: "paint", tamir: "repair", tuning: "dyno", ekspertiz: "inspect", galeri: "showroom", cekici: "drive", sofor: "drive" };
     var PAINT_JOB_COLORS = ["#c8102e", "#1f2a44", "#1d4ed8", "#f2c230", "#0b5d3b", "#6a0dad", "#ff8c00", "#2bb5a0", "#101418", "#8c1c2b", "#e07b00", "#5b2a86"];
     var QUALITY_TEXT = {
       wash: ["Müşteri lekeleri gördü, indirim istedi.", "İdare eder; birkaç yer kaldı.", "Temiz iş.", "Pırıl pırıl! Müşteri fotoğraf çekip paylaştı."],
@@ -392,7 +404,8 @@
       var band = QUALITY_TEXT[s.scene] || QUALITY_TEXT.wash, text = aborted ? "İşi yarıda bıraktın; müşteri başka usta buldu." : band[qualityBand(q)] + " " + (pay ? fmt(pay) + " ödendi" : "Ödeme yok") + (tip ? ", " + fmt(tip) + " bahşiş" : "") + (s.upfront ? " (malzeme " + fmt(s.upfront) + " düşüldü)" : "") + ".";
       var xp = ok ? round(xpFor(s.hours, job.pay) * (perfect ? 1.25 : 1)) : round(xpFor(s.hours, job.pay) * (aborted ? 0.1 : 0.3));
       var rec = record(state, job, pay + tip - s.upfront, xp, ok, text, { quality: q, tip: tip, cost: s.upfront, scene: s.scene, aborted: aborted });
-      return { ok: true, success: ok, quality: q, perfect: perfect, stars: starsFor(q), money: pay + tip - s.upfront, pay: pay, tip: tip, xp: xp, text: text, levelUp: rec.levelUp, aborted: aborted, loss: loss };
+      var promo = employeeJob(state, job.career, aborted ? 0 : q);
+      return { promoted: promo, ok: true, success: ok, quality: q, perfect: perfect, stars: starsFor(q), money: pay + tip - s.upfront, pay: pay, tip: tip, xp: xp, text: text, levelUp: rec.levelUp, aborted: aborted, loss: loss };
     }
     function abandonJob(state) { return finishJob(state, { aborted: true }); }
 
@@ -488,6 +501,76 @@
     }
 
     // ---- Meslek bilgisi (arayüz için) ----
+    // ---- İşe alım: görüşme, rütbe, mesai, terfi ----
+    var RANKS = ["Stajyer", "Eleman", "Kıdemli", "Şef", "Ortak"], PROMO_JOBS = [4, 10, 20, 35], PROMO_Q = [0.55, 0.65, 0.75, 0.82];
+    var WAGE = { yikama: 450, tamir: 900, lastik: 550, galeri: 800, boya: 850, tuning: 1100, cekici: 700, sofor: 650, test: 1000, ekspertiz: 950 };
+    var EMPLOYERS = { yikama: "Köpük Oto Yıkama", tamir: "Usta Tamirhane", lastik: "Hızlı Lastik", galeri: "Velocity Galeri", boya: "Renk Boyahane", tuning: "Turbo Garaj", cekici: "Çekici Deposu", sofor: "Kurye ve Transfer Ofisi", test: "Vault Circuit", ekspertiz: "Net Ekspertiz" };
+    var Q = {
+      yikama: [["Boyalı yüzeyi yıkarken önce ne yapılır?", ["Durulayıp tozu alırsın", "Kuru bezle silersin", "Cila sürersin"], 0], ["Seramik kaplamadan önce yüzey nasıl olmalı?", ["Yağlı ve ıslak", "Temiz, kuru ve yağsız", "Tozlu"], 1], ["Sıcak güneşte yıkama neden önerilmez?", ["Su lekesi ve kuruma izi bırakır", "Köpük artar", "Lastik şişer"], 0], ["İç temizlikte deri koltuklar için ne kullanılır?", ["Çamaşır suyu", "Deri temizleyici ve bakım kremi", "Tiner"], 1]],
+      tamir: [["Fren pedalı süngerimsi geliyorsa ilk şüphe?", ["Sistemde hava var", "Lastik basıncı", "Silecek suyu"], 0], ["Triger kayışı koparsa ne olabilir?", ["Klima bozulur", "Motor ciddi hasar görebilir", "Radyo susar"], 1], ["Periyodik bakımda mutlaka değişen?", ["Motor yağı ve filtresi", "Direksiyon", "Koltuk kılıfı"], 0], ["Debriyaj kaçırıyorsa belirti?", ["Devir artar, araç hızlanmaz", "Farlar söner", "Kornaya basılmaz"], 0]],
+      lastik: [["Bijonlar hangi sırayla sıkılır?", ["Saat yönünde sırayla", "Yıldız (çapraz) sırasıyla", "Rastgele"], 1], ["Lastik üzerindeki DOT kodu neyi gösterir?", ["Üretim tarihini", "Fiyatı", "Rengi"], 0], ["Balans ayarı bozuksa ne hissedilir?", ["Direksiyonda titreme", "Motor ısınması", "Klima kokusu"], 0], ["Kış lastiği ne zaman takılır?", ["Hava 7°C'nin altına inince", "Yazın", "Hiçbir zaman"], 0]],
+      galeri: [["Müşteri bütçesini aşan aracı isterse?", ["Yalan söylersin", "Bütçesine uygun seçenekleri gösterirsin", "Müşteriyi gönderirsin"], 1], ["İkinci el araçta ilk bakılacak belge?", ["Ekspertiz ve tramer kaydı", "Radyo kılavuzu", "Kilometre lambası"], 0], ["Pazarlıkta iyi bir taktik?", ["Hiç taviz vermemek", "Aracın artılarını anlatıp makul bir aralık bırakmak", "Fiyatı ikiye katlamak"], 1], ["Kilometresi düşük, bakımları düzenli araç?", ["Değeri yüksektir", "Değeri düşüktür", "Fark etmez"], 0]],
+      boya: [["Boya akmasının sebebi?", ["Aynı yere fazla kat atmak", "Az boya", "Soğuk su"], 0], ["Boyadan önce yüzeye ne uygulanır?", ["Zımpara ve astar", "Yağ", "Silikon"], 0], ["Vernik (cila katı) ne işe yarar?", ["Boyayı korur ve parlatır", "Rengi değiştirir", "Aracı hızlandırır"], 0], ["Göçük çekerken boya çatlamaması için?", ["Boyasız göçük düzeltme (PDR) tercih edilir", "Çekiçle sert vurulur", "Isıtıp eritilir"], 0]],
+      tuning: [["ECU yazılımı neyi ayarlar?", ["Yakıt ve ateşleme haritasını", "Koltuk ısıtmayı", "Boya rengini"], 0], ["Turbo eklenince neye dikkat edilir?", ["Yakıt, soğutma ve fren yeterliliği", "Lastik rengi", "Radyo gücü"], 0], ["Dyno testi neyi ölçer?", ["Tekerlekteki gücü ve torku", "Lastik basıncını", "Boya kalınlığını"], 0], ["Vuruntu (knock) nedir?", ["Erken yanma, motora zarar verir", "Normal motor sesi", "Fren sesi"], 0]],
+      cekici: [["Arızalı aracı çekerken öncelik?", ["Güvenli bağlantı ve dörtlüler", "Hızlı gitmek", "Müzik açmak"], 0], ["Çekerken frenleme mesafesi?", ["Uzar", "Kısalır", "Değişmez"], 0], ["Kaza yerinde ilk iş?", ["Uyarı üçgeni ve güvenlik", "Fotoğraf paylaşmak", "Hemen aracı çekmek"], 0], ["Ağır yükle virajda?", ["Yavaşlayıp geniş dönülür", "Gaza basılır", "El freni çekilir"], 0]],
+      sofor: [["Yolcu taşırken konfor için?", ["Yumuşak fren ve hızlanma", "Sert fren", "Yüksek müzik"], 0], ["Teslimat gecikecekse?", ["Müşteriye önceden haber verirsin", "Telefonu kapatırsın", "Paketi bırakırsın"], 0], ["Hız kamerasından geçerken?", ["Sınıra uyarsın", "Hızlanırsın", "Farları yakarsın"], 0], ["Rota planlarken önemli olan?", ["Trafik ve mesafe", "Araç rengi", "Radyo kanalı"], 0]],
+      test: [["Pistte en hızlı çizgi?", ["Dıştan gir, apekse dokun, dışa çık", "Hep iç çizgi", "Ortadan git"], 0], ["Viraja girmeden önce?", ["Düz çizgide fren yaparsın", "Virajın ortasında fren", "Fren yapmazsın"], 0], ["Lastikler soğukken?", ["Tutunma düşüktür, ilk tur dikkatli", "En iyi tutunma", "Fark etmez"], 0], ["Test sürüşünde hedef?", ["Tutarlı ve güvenli hızlı tur", "Aracı yıpratmak", "Yavaş gitmek"], 0]],
+      ekspertiz: [["Boya kalınlığı ölçerle ne anlaşılır?", ["Boyalı/değişen parça", "Motor gücü", "Lastik yaşı"], 0], ["Şasi numarası neden kontrol edilir?", ["Aracın kimliğini doğrulamak için", "Rengi öğrenmek için", "Hız için"], 0], ["Motor yağında beyaz köpük?", ["Conta/su karışması şüphesi", "Normal", "Yeni yağ"], 0], ["Tramer kaydı neyi gösterir?", ["Sigorta hasar geçmişini", "Vergi borcunu", "Kilometreyi"], 0]]
+    };
+    function dayKeyOf(state) { return state.week * 7 + (state.day || 1); }
+    function employment(state, id) { return state.employment && state.employment[id] || null; }
+    function interviewStart(state, id) {
+      var def = byId[id]; if (!def) return { ok: false, reason: "Böyle bir meslek yok." };
+      if (employment(state, id)) return { ok: false, reason: "Zaten burada çalışıyorsun." };
+      state.interviews = state.interviews || {};
+      if (state.interviews[id] === dayKeyOf(state)) return { ok: false, reason: "Bugün görüşmen oldu; yarın tekrar gel." };
+      var lr = lockReason(state, def); if (lr && !lr.tool) return { ok: false, reason: "Ön koşul: " + lr.reason };
+      if (E.hoursLeft(state) < 1) return { ok: false, reason: "Görüşme için en az 1 saatin olmalı." };
+      var bank = Q[id] || Q.yikama, r = rng(daySeed(state) + hash(id)), idx = [0, 1, 2, 3].sort(function () { return r() - 0.5; }).slice(0, 3);
+      var qs = idx.map(function (i) { var it = bank[i], order = [0, 1, 2].sort(function () { return r() - 0.5; }); return { q: it[0], opts: order.map(function (o) { return it[1][o]; }), correct: order.indexOf(it[2]) }; });
+      state.activeInterview = { career: id, qs: qs, day: dayKeyOf(state) };
+      return { ok: true, employer: EMPLOYERS[id], questions: qs.map(function (x) { return { q: x.q, opts: x.opts }; }) };
+    }
+    function interviewFinish(state, answers) {
+      var iv = state.activeInterview; if (!iv) return { ok: false, reason: "Açık görüşme yok." };
+      state.activeInterview = null; E.spendHours(state, 1);
+      var score = iv.qs.reduce(function (s, q, i) { return s + (answers && answers[i] === q.correct ? 1 : 0); }, 0), lvlBonus = level(state, iv.career) >= 2 ? 1 : 0;
+      var pass = score + lvlBonus >= 2;
+      state.interviews = state.interviews || {};
+      if (!pass) { state.interviews[iv.career] = dayKeyOf(state); state.log.unshift({ week: state.week, text: EMPLOYERS[iv.career] + ": iş görüşmesi olumsuz" }); return { ok: true, hired: false, score: score, of: iv.qs.length, correct: iv.qs.map(function (q) { return q.correct; }) }; }
+      state.employment = state.employment || {};
+      var startRank = level(state, iv.career) >= 3 ? 2 : 1;
+      state.employment[iv.career] = { rank: startRank, hired: dayKeyOf(state), jobs: 0, qsum: 0, shifts: 0, lastShift: null };
+      career(state, iv.career); state.reputation += 3;
+      state.log.unshift({ week: state.week, text: EMPLOYERS[iv.career] + " seni işe aldı: " + RANKS[startRank - 1] });
+      return { ok: true, hired: true, score: score, of: iv.qs.length, rank: startRank, rankName: RANKS[startRank - 1], employer: EMPLOYERS[iv.career], correct: iv.qs.map(function (q) { return q.correct; }) };
+    }
+    function promoCheck(state, id) {
+      var e = employment(state, id); if (!e || e.rank >= RANKS.length) return null;
+      var n = e.jobs + Math.floor(e.shifts / 2), avg = e.jobs ? e.qsum / e.jobs : 0.7;
+      if (n >= PROMO_JOBS[e.rank - 1] && avg >= PROMO_Q[e.rank - 1]) {
+        e.rank++; state.reputation += 5 * e.rank; state.log.unshift({ week: state.week, text: EMPLOYERS[id] + ": terfi! " + RANKS[e.rank - 1] });
+        return { rank: e.rank, rankName: RANKS[e.rank - 1], employer: EMPLOYERS[id] };
+      }
+      return null;
+    }
+    function employeeJob(state, id, q) { var e = employment(state, id); if (!e) return null; e.jobs++; e.qsum += q; return promoCheck(state, id); }
+    function shiftWage(state, id) { var e = employment(state, id); if (!e) return 0; var avg = e.jobs ? e.qsum / e.jobs : 0.7; return round((WAGE[id] || 600) * (1 + 0.25 * (e.rank - 1)) * (0.8 + 0.4 * avg) / 10) * 10; }
+    function doShift(state, id) {
+      var e = employment(state, id); if (!e) return { ok: false, reason: "Burada çalışmıyorsun." };
+      if (e.lastShift === dayKeyOf(state)) return { ok: false, reason: "Bugünkü mesaini tamamladın." };
+      if (E.hoursLeft(state) < 3) return { ok: false, reason: "Mesai için 3 saat gerekir." };
+      E.spendHours(state, 3); var wage = shiftWage(state, id); e.lastShift = dayKeyOf(state); e.shifts++;
+      state.balance += wage; state.stats.moneyEarned += wage; gainXp(state, id, 25 + e.rank * 5);
+      state.dayStats = state.dayStats || { earned: 0, jobs: 0 }; state.dayStats.earned += wage;
+      state.log.unshift({ week: state.week, text: EMPLOYERS[id] + ": mesai · +" + fmt(wage) });
+      return { ok: true, wage: wage, promoted: promoCheck(state, id) };
+    }
+    function quitJob(state, id) { if (!employment(state, id)) return { ok: false, reason: "Burada çalışmıyorsun." }; delete state.employment[id]; state.log.unshift({ week: state.week, text: EMPLOYERS[id] + ": istifa ettin" }); return { ok: true }; }
+    function employmentInfo(state, id) {
+      var e = employment(state, id); if (!e) return null; var avg = e.jobs ? e.qsum / e.jobs : null;
+      return { rank: e.rank, rankName: RANKS[e.rank - 1], employer: EMPLOYERS[id], jobs: e.jobs, shifts: e.shifts, avg: avg, nextJobs: e.rank < RANKS.length ? PROMO_JOBS[e.rank - 1] : null, nextQ: e.rank < RANKS.length ? PROMO_Q[e.rank - 1] : null, progress: e.jobs + Math.floor(e.shifts / 2), wage: shiftWage(state, id), bonus: 10 * e.rank, shiftDone: e.lastShift === dayKeyOf(state) };
+    }
     function careerInfo(state) {
       return CAREERS.map(function (def) {
         var c = (state.careers || {})[def.id] || { xp: 0, level: 0, jobs: 0, earned: 0 }, lock = lockReason(state, def), lvl = c.level;
@@ -522,6 +605,7 @@
 
     Object.assign(E, {
       CAREERS: CAREERS, LEVEL_XP: LEVEL_XP, LEVEL_NAMES: LEVEL_NAMES, APPROACHES: APPROACHES, careerById: byId,
+      RANKS: RANKS, EMPLOYERS: EMPLOYERS, interviewStart: interviewStart, interviewFinish: interviewFinish, doShift: doShift, quitJob: quitJob, employmentInfo: employmentInfo, shiftWage: shiftWage, baseWage: function (id) { return WAGE[id] || 600; },
       jobBoard: jobBoard, doJob: doJob, findJob: findJob, successChance: successChance, jobHours: jobHours, trialTarget: trialTarget, completeTrial: completeTrial,
       driveEligibility: driveEligibility, eligibleDriveCars: eligibleDriveCars, towVehicle: towVehicle,
       contractMatch: contractMatch, deliverableCars: deliverableCars, deliverContract: deliverContract,

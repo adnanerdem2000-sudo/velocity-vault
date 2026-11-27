@@ -22,7 +22,7 @@
     this.type = type; this.opts = opts; this.scene = new T.Scene(); this.colliders = []; this.points = []; this.npcs = []; this.time = 0;
     this.camera = new T.PerspectiveCamera(70, 16 / 9, 0.05, 120); this.scene.add(this.camera);
     this.r = rng((opts.seed || 1) * 977 + type.length);
-    var S = { market: [15, 11], kafe: [13, 10], giyim: [13, 10], banka: [17, 13] }[type] || [12, 10]; this.W = S[0]; this.D = S[1]; this.H = 3.4;
+    var S = { market: [15, 11], kafe: [13, 10], giyim: [13, 10], banka: [17, 13], isyeri: [19, 14] }[type] || [12, 10]; this.W = S[0]; this.D = S[1]; this.H = 3.4;
     this.build();
     this.player = { x: 0, z: this.D / 2 - 1.4, yaw: -Math.PI / 2, pitch: -0.05, vx: 0, vz: 0 };
     this.camPos = new T.Vector3(); this.camInit = false;
@@ -136,8 +136,89 @@
       this.person({}, -1.5, 1.8, Math.PI, "idle"); this.person({}, 1.6, 2.3, -Math.PI / 2, "walk").path = [[1.6, 2.3], [-4, 2.3]];
       this.sign("BANKA", "#c9a66b");
     }
+    else if (t === "isyeri") this.buildWork(this.opts.career || "tamir", this.opts.employer || "ATÖLYE", this.opts.color || "#ffc43c");
     this.point("exit", 0, this.D / 2 - 0.6, 1.3, "E · Dışarı çık");
     this.colliders.push({ x: 0, z: 0, hx: 0, hz: 0 }); // (yer tutucu)
+  };
+
+  // ---- iş yeri: atölye + müdür ofisi + iş panosu ----
+  Room.prototype.mockCar = function (x, z, color, ry, lift) {
+    var g = new T.Group(), body = M(color, 0.35, 0.4), dark = M("#15161a", 0.8), glassM = M("#1d2a36", 0.1, 0.6);
+    var b = new T.Mesh(new T.BoxGeometry(4.2, 0.7, 1.8), body); b.position.y = 0.65; g.add(b);
+    var c = new T.Mesh(new T.BoxGeometry(2.2, 0.55, 1.6), glassM); c.position.set(-0.2, 1.25, 0); g.add(c);
+    [[1.35, 0.85], [1.35, -0.85], [-1.35, 0.85], [-1.35, -0.85]].forEach(function (q) { var w = new T.Mesh(new T.CylinderGeometry(0.36, 0.36, 0.26, 16), dark); w.rotation.x = Math.PI / 2; w.position.set(q[0], 0.36, q[1]); g.add(w); });
+    g.position.set(x, lift || 0, z); g.rotation.y = ry || 0; this.scene.add(g);
+    this.colliders.push({ x: x, z: z, hx: (ry ? 1 : 2.2), hz: (ry ? 2.2 : 1) }); return g;
+  };
+  Room.prototype.tireStack = function (x, z, n) {
+    var tm = M("#18191c", 0.85), rim = M("#9aa3ad", 0.3, 0.8);
+    for (var i = 0; i < n; i++) { var t = new T.Mesh(new T.TorusGeometry(0.3, 0.12, 8, 18), tm); t.rotation.x = Math.PI / 2; t.position.set(x, 0.12 + i * 0.24, z); this.scene.add(t); if (i === n - 1) { var r = new T.Mesh(new T.CylinderGeometry(0.2, 0.2, 0.05, 12), rim); r.position.set(x, 0.14 + i * 0.24, z); this.scene.add(r); } }
+    this.colliders.push({ x: x, z: z, hx: 0.45, hz: 0.45 });
+  };
+  Room.prototype.buildWork = function (career, employer, color) {
+    var W = this.W, D = this.D, H = this.H, self = this, r = this.r;
+    this.shell(ctex("conc", 256, 256, function (ctx, w, h) { ctx.fillStyle = "#5d6166"; ctx.fillRect(0, 0, w, h); for (var i = 0; i < 900; i++) { ctx.fillStyle = "rgba(" + (Math.random() < 0.5 ? "0,0,0" : "255,255,255") + "," + Math.random() * 0.06 + ")"; ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2); } ctx.strokeStyle = "rgba(0,0,0,.18)"; ctx.lineWidth = 3; ctx.strokeRect(0, 0, w, h); }), "#8f959c", color);
+    this.scene.children.forEach(function (o) { if (o.isHemisphereLight) o.intensity = 0.55; });
+    var steel = M("#9aa3ad", 0.35, 0.7), dark = M("#2a2d33", 0.5, 0.4), yel = M("#f2c230", 0.5), red = M("#c8102e", 0.5), wood = M("#7a5a3d", 0.6);
+    // sarı zemin çizgileri (iş alanı)
+    [-4.2, 1.2].forEach(function (x) { var l = new T.Mesh(new T.PlaneGeometry(4.6, 6.6), new T.MeshBasicMaterial({ color: 0xf2c230, transparent: true, opacity: 0.14 })); l.rotation.x = -Math.PI / 2; l.position.set(x, 0.012, -2.6); self.scene.add(l); });
+    // alet duvarı
+    this.box(6, 2.2, 0.08, M("#3a3f46", 0.8), -4, 0.4, -D / 2 + 0.05);
+    for (var i = 0; i < 18; i++) { var tl = new T.Mesh(new T.BoxGeometry(0.06, 0.25 + r() * 0.35, 0.04), i % 3 ? steel : red); tl.position.set(-6.6 + i * 0.3, 1.2 + (i % 2) * 0.7, -D / 2 + 0.12); this.scene.add(tl); }
+    this.box(3.2, 0.95, 0.7, red, -4.8, 0, -D / 2 + 0.6, true); this.box(3.3, 0.05, 0.8, steel, -4.8, 0.95, -D / 2 + 0.6);
+    // mesleğe göre atölye
+    var col2 = ["#1d4ed8", "#c8102e", "#e8e4dc", "#2bb5a0", "#1b1d22"][(r() * 5) | 0];
+    if (career === "lastik") {
+      this.mockCar(-4.2, -2.6, col2, Math.PI / 2, 0.45); this.box(0.3, 0.45, 4.4, yel, -5.1, 0, -2.6); this.box(0.3, 0.45, 4.4, yel, -3.3, 0, -2.6);
+      [[5.6, -5.6, 6], [6.5, -5.6, 5], [7.4, -5.6, 7], [5.6, -4.6, 4], [7.4, -4.6, 6], [8.3, -2.8, 5], [8.3, -1.8, 3]].forEach(function (q) { self.tireStack(q[0], q[1], q[2]); });
+      var mach = this.box(1, 1, 1, M("#c8102e", 0.4, 0.3), 2.2, 0, -5.4, true); var plate = new T.Mesh(new T.CylinderGeometry(0.45, 0.45, 0.08, 18), steel); plate.position.set(2.2, 1.04, -5.4); this.scene.add(plate);
+      this.box(0.8, 1.1, 0.7, M("#1d4ed8", 0.4, 0.3), 3.6, 0, -5.4, true);
+    } else if (career === "yikama") {
+      var arch = M("#1d4ed8", 0.4, 0.3); this.box(0.3, 2.8, 0.3, arch, -6.6, 0, -2.6, true); this.box(0.3, 2.8, 0.3, arch, -1.8, 0, -2.6, true); this.box(5.1, 0.3, 0.3, arch, -4.2, 2.8, -2.6);
+      [-6.2, -2.2].forEach(function (x) { var br = new T.Mesh(new T.CylinderGeometry(0.35, 0.35, 2.2, 12), M("#2bb5a0", 0.9)); br.position.set(x, 1.3, -2.6); self.scene.add(br); });
+      this.mockCar(-4.2, -2.6, col2, Math.PI / 2); this.mockCar(1.2, -2.6, "#e8e4dc", Math.PI / 2);
+      for (var f = 0; f < 18; f++) { var bub = new T.Mesh(new T.SphereGeometry(0.12 + r() * 0.15, 8, 6), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 })); bub.position.set(1.2 + (r() - 0.5) * 2, 1.3 + r() * 0.5, -2.6 + (r() - 0.5) * 3.6); this.scene.add(bub); }
+    } else if (career === "boya") {
+      var booth = new T.MeshStandardMaterial({ color: 0xdfe8ee, transparent: true, opacity: 0.35, roughness: 0.1 }); this.box(5.2, 3, 0.06, booth, -4.2, 0, 0.8); this.box(0.06, 3, 6.6, booth, -6.8, 0, -2.6); this.box(0.06, 3, 6.6, booth, -1.6, 0, -2.6);
+      this.mockCar(-4.2, -2.6, "#ff8c00", Math.PI / 2); this.mockCar(1.2, -2.6, "#6a0dad", Math.PI / 2);
+      for (var p = 0; p < 8; p++) this.box(0.35, 0.45, 0.35, M(["#c8102e", "#1d4ed8", "#f2c230", "#2bb5a0"][p % 4], 0.4), 5.4 + (p % 4) * 0.5, 0.95 + Math.floor(p / 4) * 0.5, -D / 2 + 0.5);
+      this.box(2.4, 0.95, 0.7, steel, 6.1, 0, -D / 2 + 0.5, true);
+    } else if (career === "tuning") {
+      this.mockCar(-4.2, -2.6, "#1b1d22", Math.PI / 2); [-3.2, -5.2].forEach(function (z) { var rl = new T.Mesh(new T.CylinderGeometry(0.3, 0.3, 2.2, 14), steel); rl.rotation.z = Math.PI / 2; rl.position.set(-4.2, 0.05, z + 0.6); self.scene.add(rl); });
+      var scr = new T.Mesh(new T.PlaneGeometry(2.2, 1.2), new T.MeshBasicMaterial({ map: ctex("dyno", 256, 140, function (ctx, w, h) { ctx.fillStyle = "#0e1014"; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = "#2fe07a"; ctx.lineWidth = 3; ctx.beginPath(); for (var x = 0; x < w; x++) ctx.lineTo(x, h - 15 - Math.sin(x / w * 2.6) * (h - 40) * (x / w)); ctx.stroke(); ctx.fillStyle = "#f2c230"; ctx.font = "700 20px sans-serif"; ctx.fillText("412 HP", 12, 26); }) })); scr.position.set(-1.2, 1.7, -D / 2 + 0.1); this.scene.add(scr);
+      this.mockCar(1.2, -2.6, "#c8102e", Math.PI / 2, 0.9);
+    } else if (career === "galeri") {
+      ["#c8102e", "#1d4ed8", "#e8e4dc", "#1b1d22"].forEach(function (c, i) { self.mockCar(-6 + i * 3.6, -3.2, c, Math.PI / 2 + (i % 2 ? 0.25 : -0.25)); var tag = new T.Mesh(new T.PlaneGeometry(0.8, 0.45), new T.MeshBasicMaterial({ color: 0xf2c230 })); tag.position.set(-6 + i * 3.6, 1.25, -0.9); self.scene.add(tag); });
+    } else if (career === "cekici" || career === "sofor" || career === "test") {
+      this.mockCar(-4.2, -2.6, career === "cekici" ? "#f2c230" : col2, Math.PI / 2); this.mockCar(1.2, -2.6, "#e8e4dc", Math.PI / 2);
+      var map = new T.Mesh(new T.PlaneGeometry(3, 1.8), new T.MeshBasicMaterial({ map: ctex("rmap", 256, 160, function (ctx, w, h) { ctx.fillStyle = "#e9e6df"; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = "#9aa3ad"; ctx.lineWidth = 6; for (var i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(0, i * 30 + 10); ctx.lineTo(w, i * 28 + 20); ctx.stroke(); ctx.beginPath(); ctx.moveTo(i * 50, 0); ctx.lineTo(i * 46 + 10, h); ctx.stroke(); } ctx.strokeStyle = "#c8102e"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(20, 140); ctx.lineTo(120, 60); ctx.lineTo(230, 40); ctx.stroke(); }) })); map.position.set(2.5, 1.7, -D / 2 + 0.1); this.scene.add(map);
+    } else { // tamir, ekspertiz
+      [-4.2, 1.2].forEach(function (x, i) { self.box(0.25, 2.6, 0.25, steel, x - 1.5, 0, -0.4, true); self.box(0.25, 2.6, 0.25, steel, x + 1.5, 0, -0.4, true); self.box(3.3, 0.12, 0.6, yel, x, i ? 1.5 : 0.2, -2.6); self.mockCar(x, -2.6, i ? col2 : "#8c5a34", Math.PI / 2, i ? 1.6 : 0.3); });
+      this.box(0.6, 1.4, 0.6, M("#c8102e", 0.5), 4.6, 0, -D / 2 + 0.5, true);
+    }
+    // ofis: cam bölme, masa, müdür
+    var ox = W / 2 - 3, oz = D / 2 - 4.2, gm = new T.MeshStandardMaterial({ color: 0xbfe0f2, transparent: true, opacity: 0.3, roughness: 0.05 });
+    this.box(0.08, 2.4, 3.2, gm, ox - 2.4, 0, oz - 0.2, true); this.box(4.6, 2.4, 0.08, gm, ox + 0.2, 0, oz - 1.8, true);
+    var deskTop = this.box(2.0, 0.06, 0.9, wood, ox + 0.4, 0.74, oz, false); this.box(1.9, 0.74, 0.08, dark, ox + 0.4, 0, oz - 0.38, true);
+    this.colliders.push({ x: ox + 0.4, z: oz, hx: 1.0, hz: 0.45 });
+    var mon = new T.Mesh(new T.BoxGeometry(0.55, 0.35, 0.04), dark); mon.position.set(ox + 0.8, 1.0, oz - 0.2); this.scene.add(mon);
+    var scr2 = new T.Mesh(new T.PlaneGeometry(0.5, 0.3), new T.MeshBasicMaterial({ color: 0x3c8cff })); scr2.position.set(ox + 0.8, 1.0, oz - 0.17); this.scene.add(scr2);
+    this.box(0.5, 0.45, 0.5, M("#1b1d22", 0.7), ox + 0.4, 0, oz - 0.95); // müdür koltuğu
+    this.box(0.5, 0.45, 0.5, M("#5c6670", 0.7), ox + 0.4, 0, oz + 0.95); // aday sandalyesi
+    this.manager = this.person({ jacket: "#1f2a44", sleeves: true, style: r() < 0.5 ? "short" : "bun", tie: true }, ox + 0.4, oz - 0.85, 0, "sit");
+    this.cashier = this.manager;
+    this.point("manager", ox + 0.4, oz + 1.5, 1.5, "E · Müdürle görüş", { desk: true });
+    // iş panosu (mantar pano)
+    var board = new T.Mesh(new T.PlaneGeometry(2.2, 1.3), new T.MeshBasicMaterial({ map: ctex("cork" + employer, 256, 150, function (ctx, w, h) { ctx.fillStyle = "#b98a55"; ctx.fillRect(0, 0, w, h); var cs = ["#f2c230", "#fff", "#9fe0ff", "#ffb3c7"]; for (var i = 0; i < 9; i++) { ctx.fillStyle = cs[i % 4]; ctx.fillRect(12 + (i % 3) * 80, 14 + Math.floor(i / 3) * 44, 66, 36); ctx.fillStyle = "#c8102e"; ctx.beginPath(); ctx.arc(45 + (i % 3) * 80, 18 + Math.floor(i / 3) * 44, 4, 0, 7); ctx.fill(); ctx.fillStyle = "rgba(0,0,0,.4)"; ctx.fillRect(18 + (i % 3) * 80, 30 + Math.floor(i / 3) * 44, 50, 3); ctx.fillRect(18 + (i % 3) * 80, 38 + Math.floor(i / 3) * 44, 36, 3); } }) }));
+    board.position.set(-W / 2 + 0.04, 1.6, 2.2); board.rotation.y = Math.PI / 2; this.scene.add(board);
+    this.point("board", -W / 2 + 1.2, 2.2, 1.4, "E · İş panosu");
+    this.point("shift", -1.5, -0.2, 1.6, "E · Atölye: mesai / iş");
+    // çalışanlar
+    this.person({ jacket: color, sleeves: true, style: "cap", capColor: color }, -1.8, -4.8, 0.6, "idle");
+    this.person({ jacket: color, sleeves: true, style: "short" }, 3.8, -1.2, -1.2, "browse");
+    // tabela (işveren adı)
+    var tx = ctex("wsg" + employer + color, 768, 128, function (ctx, w, h) { ctx.fillStyle = color; ctx.fillRect(0, 0, w, h); ctx.fillStyle = "#15171a"; ctx.font = "700 64px 'Barlow Condensed', Arial Narrow, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(employer.toLocaleUpperCase("tr"), w / 2, h / 2 + 4); });
+    var sg = new T.Mesh(new T.PlaneGeometry(6, 1), new T.MeshBasicMaterial({ map: tx })); sg.position.set(-1, H - 0.7, -D / 2 + 0.06); this.scene.add(sg);
   };
   Room.prototype.counter = function (x, z, len, alongZ) {
     var wood = M("#5c6670", 0.6), top = M("#e9e6df", 0.3);
@@ -178,7 +259,8 @@
       if (n.mode === "walk" && n.path) { n.pi = n.pi || 0; var tgt = n.path[n.pi], dx = tgt[0] - n.x, dz = tgt[1] - n.z, d = Math.hypot(dx, dz); if (d < 0.2) n.pi = (n.pi + 1) % n.path.length; else { n.x += dx / d * 1.1 * dt; n.z += dz / d * 1.1 * dt; n.face = Math.atan2(dx, dz); speed = 1.1; } }
       if (n.mode === "browse") n.face += Math.sin(self.time * 0.4 + n.x) * dt * 0.3;
       c.root.position.set(n.x, 0, n.z); c.root.rotation.y = n.face;
-      c.animate(dt, speed, { sit: n.mode === "sit", handsUp: (n.mode === "cashier" && self.scared > 0) || n.mode === "mannequin" && false, still: n.mode === "mannequin" });
+      if (n.wave > 0) n.wave -= dt;
+      c.animate(dt, speed, { wave: n.wave > 0, sit: n.mode === "sit", handsUp: (n.mode === "cashier" && self.scared > 0) || n.mode === "mannequin" && false, still: n.mode === "mannequin" });
     });
     if (this.scared > 0) this.scared -= dt;
     // oyuncu karakteri
@@ -208,5 +290,5 @@
   Room.prototype.dispose = function () {
     this.scene.traverse(function (o) { if (o.geometry && !o.geometry.parameters) o.geometry.dispose(); });
   };
-  root.VVInteriors = { Room: Room, TYPES: ["market", "kafe", "giyim", "banka"] };
+  root.VVInteriors = { Room: Room, TYPES: ["market", "kafe", "giyim", "banka", "isyeri"] };
 })(typeof self !== "undefined" ? self : this);

@@ -241,7 +241,7 @@
       var hit = self.pick(e);
       var tool = self.game && self.game.usesTool && hit;
       drag = { x: e.clientX, y: e.clientY, id: e.pointerId, tool: !!tool, moved: 0, t: performance.now() };
-      c.setPointerCapture(e.pointerId); self.pointerDown = true;
+      try { c.setPointerCapture(e.pointerId); } catch (_) {} self.pointerDown = true;
       if (self.game && self.game.pointer) self.game.pointer("down", hit, e, { tool: !!tool });
     };
     this.onMove = function (e) {
@@ -861,18 +861,145 @@
   PhotoGame.prototype.dispose = function () { [this.panel, this.btn, this.flashEl].forEach(function (el) { if (el.parentNode) el.parentNode.removeChild(el); }); };
   PhotoGame.prototype.debug = function () { var st = this.st, sh = this.shots[this.idx]; return { kind: "photo", idx: this.idx, score: this.score(), target: sh ? { az: sh.az, pol: sh.pol, dist: sh.dist } : null, cam: { az: st.az, pol: st.pol, dist: st.dist } }; };
 
-  var GAMES = { wash: WashGame, paint: PaintGame, inspect: InspectGame, repair: RepairGame, dyno: DynoGame, showroom: ShowroomGame, photo: PhotoGame };
-  var ENVS = { wash: "envWash", paint: "envBooth", inspect: "envInspect", repair: "envLift", dyno: "envDyno", showroom: "envShowroom", photo: "envStudio" };
+  // ---- Lastikçi: bijon sök → lastiği değiştir → yıldız sırasıyla sık ----
+  function TireGame(st, cfg) {
+    this.st = st; this.cfg = cfg; this.usesTool = false; this.fixedCar = true; this.label = "lastik";
+    var p = st.p, lvl = p.level || 1, plan = p.plan || "degisim", self = this;
+    var count = { degisim: 1, mevsim: 4, balans: 2, yaris: 4, filo: 4 }[plan] || 2;
+    this.showOrder = lvl <= 2 || p.approach === "ozenli"; // ustalar sırayı ezbere bilir
+    this.STAR = [0, 2, 4, 1, 3];
+    var wheels = st.wheels.slice(0, 4).map(function (w, i) {
+      var c = new T.Vector3(); w.getWorldPosition(c); var box = new T.Box3().setFromObject(w), sz = new T.Vector3(); box.getSize(sz);
+      var side = Math.sign(c.z || 1), rad = Math.max(0.25, Math.max(sz.x, sz.y) / 2), face = (side > 0 ? box.max.z : box.min.z);
+      return { obj: w, c: c, side: side, rad: rad, idx: i, face: face };
+    });
+    // önce görünür taraf (kamera az 0.7 → +z tarafı)
+    wheels.sort(function (a, b) { return (b.side - a.side) || (b.c.x - a.c.x); });
+    this.wheels = wheels.slice(0, count).map(function (w) {
+      var g = new T.Group(); st.scene.add(g);
+      var nutMat = new T.MeshStandardMaterial({ color: 0xb9bec6, roughness: 0.35, metalness: 0.85 });
+      var nuts = [];
+      for (var k = 0; k < 5; k++) {
+        var a = Math.PI / 2 + k * Math.PI * 2 / 5, r = w.rad * 0.34;
+        var pos = new T.Vector3(w.c.x + Math.cos(a) * r, w.c.y + Math.sin(a) * r, w.face + w.side * 0.04);
+        var m = new T.Mesh(new T.CylinderGeometry(0.075, 0.075, 0.12, 6), nutMat.clone()); m.rotation.x = Math.PI / 2; m.position.copy(pos); g.add(m);
+        var hb = new T.Mesh(new T.SphereGeometry(0.13, 8, 6), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); hb.position.copy(pos); g.add(hb);
+        var num = st.sprite(TEX.label(String(self.STAR.indexOf(k) + 1), "rgba(21,23,26,.9)", "#ffc43c"), 0.62); num.position.copy(pos).add(new T.Vector3(Math.cos(a) * 0.22, Math.sin(a) * 0.22, w.side * 0.12)); num.visible = false; g.add(num);
+        nuts.push({ k: k, mesh: m, hb: hb, num: num, home: pos.clone(), out: false, tight: false, anim: 0 });
+      }
+      var tireHb = new T.Mesh(new T.SphereGeometry(w.rad * 0.9, 12, 8), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); tireHb.position.set(w.c.x, w.c.y, w.face); g.add(tireHb);
+      var ring = new T.Mesh(new T.TorusGeometry(w.rad * 1.05, 0.04, 8, 40), new T.MeshBasicMaterial({ color: 0xffc43c })); ring.position.set(w.c.x, w.c.y, w.face + w.side * 0.05); g.add(ring);
+      return { w: w, g: g, nuts: nuts, tireHb: tireHb, ring: ring, phase: "loosen", next: 0, mistakes: 0, score: null, swapT: 0, homePos: w.obj.position.clone() };
+    });
+    this.cur = 0; this.phaseLabel = "";
+    // Bijon anahtarı (pnömatik tabanca)
+    var gun = new T.Group(), gm = new T.MeshStandardMaterial({ color: 0x2b6cd6, roughness: 0.5, metalness: 0.3 });
+    var body = new T.Mesh(new T.BoxGeometry(0.16, 0.14, 0.42), gm); gun.add(body);
+    var grip = new T.Mesh(new T.BoxGeometry(0.1, 0.28, 0.12), gm); grip.position.set(0, -0.18, 0.12); gun.add(grip);
+    var sock = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 0.14, 10), new T.MeshStandardMaterial({ color: 0x777b82, metalness: 0.9, roughness: 0.3 })); sock.rotation.x = Math.PI / 2; sock.position.z = -0.27; gun.add(sock);
+    gun.visible = false; st.scene.add(gun); this.gun = gun; this.gunT = 0;
+    this.nearDist = Math.max(4.2, st.carSize.L * 0.6); st.pol = 1.35;
+    this.focus();
+  }
+  TireGame.prototype.focus = function () {
+    var W = this.wheels[this.cur], st = this.st; if (!W) return;
+    st.goalTarget.copy(W.w.c); st.goalDist = this.nearDist; st.az = W.w.side > 0 ? Math.PI / 2 - (W.w.c.x > 0 ? 0.35 : -0.35) : -Math.PI / 2 + (W.w.c.x > 0 ? 0.35 : -0.35);
+    this.wheels.forEach(function (x, i) { x.ring.visible = i === this.cur && x.phase === "swap"; }, this);
+    this.updateHint();
+  };
+  TireGame.prototype.updateHint = function () {
+    var W = this.wheels[this.cur]; if (!W) { this.hint = ""; return; }
+    var n = "Teker " + (this.cur + 1) + "/" + this.wheels.length + " · ";
+    this.hint = n + (W.phase === "loosen" ? "Bijonlara tıklayıp sök (5)" : W.phase === "swap" ? "Lastiğe tıkla: eskiyi çıkar, yenisini tak" : W.phase === "tighten" ? (this.showOrder ? "Bijonları numara sırasıyla sık (yıldız düzeni)" : "Bijonları yıldız (çapraz) sırasıyla sık — ilk: en üstteki") : "Yeni lastik takılıyor…");
+  };
+  TireGame.prototype.progress = function () { var t = 0; this.wheels.forEach(function (W) { t += W.score !== null ? 1 : W.phase === "tighten" ? 0.66 : W.phase === "swap" || W.phase === "swapping" ? 0.4 : W.nuts.filter(function (n) { return n.out; }).length * 0.06; }); return this.wheels.length ? t / this.wheels.length : 1; };
+  TireGame.prototype.stat = function () { return this.wheels.filter(function (W) { return W.score !== null; }).length + " / " + this.wheels.length + " teker"; };
+  TireGame.prototype.clickables = function () {
+    var W = this.wheels[this.cur]; if (!W) return [];
+    if (W.phase === "loosen") return W.nuts.filter(function (n) { return !n.out; }).map(function (n) { return { obj: n.hb, pos: n.home, nut: n }; });
+    if (W.phase === "swap") return [{ obj: W.tireHb, pos: W.tireHb.position, tire: true }];
+    if (W.phase === "tighten") return W.nuts.filter(function (n) { return !n.tight; }).map(function (n) { return { obj: n.hb, pos: n.home, nut: n }; });
+    return [];
+  };
+  TireGame.prototype.pointer = function (kind, hit, e, info) {
+    if (kind !== "up" || !info.click || this.st.done) return;
+    var cl = this.clickables(); if (!cl.length) return;
+    var h = this.st.pickObjects(e, cl.map(function (c) { return c.obj; })); if (!h) return;
+    var c = cl.find(function (x) { return x.obj === h.object; }); if (c) this.use(c);
+  };
+  TireGame.prototype.use = function (c) {
+    var W = this.wheels[this.cur], st = this.st, self = this; if (!W || st.done) return;
+    this.gun.visible = true; this.gun.position.copy(c.pos).add(new T.Vector3(0, 0, W.w.side * 0.4)); this.gun.rotation.y = W.w.side > 0 ? 0 : Math.PI; this.gunT = 0.35;
+    if (W.phase === "loosen" && c.nut) {
+      c.nut.out = true; c.nut.anim = 0.01; st.burst(c.pos, 5, { texture: TEX.spark(), size: 0.12, up: 0.6, spread: 1.2, life: 0.35, gravity: -4 });
+      if (W.nuts.every(function (n) { return n.out; })) { W.phase = "swap"; this.focus(); }
+    } else if (W.phase === "swap" && c.tire) {
+      W.phase = "swapping"; W.swapT = 0; W.ring.visible = false; this.gun.visible = false; this.updateHint();
+    } else if (W.phase === "tighten" && c.nut) {
+      var want = this.STAR[W.next];
+      if (c.nut.k !== want) { W.mistakes++; this.flash = { t: 1, text: "Yanlış sıra! Yıldız düzenini izle" }; c.nut.mesh.material.color.set(0xe34f4f); setTimeout(function () { if (!c.nut.tight) c.nut.mesh.material.color.set(0xb9bec6); }, 350); st.timeLeft = Math.max(0.5, st.timeLeft - 2); return; }
+      c.nut.tight = true; c.nut.mesh.material.color.set(0x2fbf71); c.nut.num.visible = false; W.next++;
+      st.burst(c.pos, 6, { texture: TEX.spark(), size: 0.12, up: 0.8, spread: 1.4, life: 0.35, gravity: -4 });
+      if (W.next >= 5) {
+        W.score = Math.max(0.25, 1 - 0.2 * W.mistakes); W.phase = "done";
+        this.cur++; if (this.cur >= this.wheels.length) { this.gun.visible = false; st.finish(this.quality(), { wheels: this.wheels.length }); return; }
+        this.focus();
+      }
+    }
+  };
+  TireGame.prototype.action = function (on) { // BOŞLUK: nişangâhtaki / ilk uygun hedef (dokunmatik ve FPS kolaylığı)
+    if (!on || this.st.done) return; var cl = this.clickables(); if (!cl.length) return;
+    var W = this.wheels[this.cur];
+    if (W.phase === "tighten") { var want = this.STAR[W.next], c = cl.find(function (x) { return x.nut.k === want; }); if (this.showOrder && c) return this.use(c); }
+    if (W.phase !== "tighten") this.use(cl[0]);
+  };
+  TireGame.prototype.update = function (dt) {
+    var st = this.st, self = this, t = st.elapsed;
+    if (this.gunT > 0) { this.gunT -= dt; this.gun.rotation.z += dt * 40; if (this.gunT <= 0 && this.wheels[this.cur] && this.wheels[this.cur].phase !== "loosen" && this.wheels[this.cur].phase !== "tighten") this.gun.visible = false; }
+    this.wheels.forEach(function (W, i) {
+      W.nuts.forEach(function (n) {
+        if (n.out && n.anim > 0 && n.anim < 1) { n.anim = Math.min(1, n.anim + dt * 2.2); n.mesh.position.copy(n.home).add(new T.Vector3(0, -n.anim * 0.25, W.w.side * n.anim * 0.35)); n.mesh.rotation.y += dt * 30; if (n.anim >= 1) n.mesh.visible = false; }
+        var pulse = i === self.cur && ((W.phase === "loosen" && !n.out) || (W.phase === "tighten" && !n.tight));
+        n.mesh.scale.setScalar(pulse ? 1 + 0.12 * Math.sin(t * 7 + n.k) : 1);
+      });
+      if (W.phase === "swapping") {
+        W.swapT += dt; var o = W.w.obj, k = W.swapT;
+        var out = k < 0.7 ? k / 0.7 : k < 1.0 ? 1 : Math.max(0, 1 - (k - 1.0) / 0.7);
+        o.position.copy(W.homePos); o.position.z += W.w.side * out * 0.9 / (o.parent ? o.parent.scale.z || 1 : 1);
+        if (k >= 1.7) {
+          o.position.copy(W.homePos); W.phase = "tighten";
+          W.nuts.forEach(function (n) { n.mesh.visible = true; n.mesh.position.copy(n.home); n.mesh.material.color.set(0xb9bec6); n.num.visible = self.showOrder; });
+          self.updateHint();
+        }
+      }
+      if (W.ring.visible) W.ring.scale.setScalar(1 + 0.05 * Math.sin(t * 6));
+    });
+    if (this.flash) { this.flash.t -= dt; this.hint = this.flash.text; if (this.flash.t <= 0) { this.flash = null; this.updateHint(); } }
+  };
+  TireGame.prototype.quality = function () { var sc = this.wheels.map(function (W) { return W.score === null ? 0 : W.score; }); return sc.length ? sc.reduce(function (a, b) { return a + b; }, 0) / sc.length : 1; };
+  TireGame.prototype.timeUp = function () { this.st.finish(this.quality(), { wheels: this.wheels.length }); };
+  TireGame.prototype.onFinish = function () { this.gun.visible = false; this.wheels.forEach(function (W) { W.ring.visible = false; W.nuts.forEach(function (n) { n.num.visible = false; }); }); };
+  TireGame.prototype.dispose = function () {};
+  TireGame.prototype.debug = function () {
+    var st = this.st, W = this.wheels[this.cur];
+    return { kind: "tire", wheel: this.cur, wheels: this.wheels.length, phase: W ? W.phase : "done", next: W && W.phase === "tighten" ? this.STAR[W.next] : null, showOrder: this.showOrder, mistakes: this.wheels.map(function (x) { return x.mistakes; }), scores: this.wheels.map(function (x) { return x.score; }), progress: this.progress(),
+             targets: this.clickables().map(function (c) { var s = st.toScreen(c.pos); s.k = c.nut ? c.nut.k : -1; return s; }) };
+  };
+  TireGame.prototype.debugSkip = function () { var W = this.wheels[this.cur]; if (W && W.phase === "swapping") W.swapT = Math.max(W.swapT, 1.69); };
+  TireGame.prototype.debugUse = function (k) { var c = this.clickables().find(function (x) { return k < 0 ? x.tire : x.nut && x.nut.k === k; }); if (c) this.use(c); return !!c; };
+
+  var GAMES = { tire: TireGame, wash: WashGame, paint: PaintGame, inspect: InspectGame, repair: RepairGame, dyno: DynoGame, showroom: ShowroomGame, photo: PhotoGame };
+  var ENVS = { tire: "envLift", wash: "envWash", paint: "envBooth", inspect: "envInspect", repair: "envLift", dyno: "envDyno", showroom: "envShowroom", photo: "envStudio" };
 
   function open(container, cfg) {
     var st = new Stage(container, cfg);
     var inst = cfg.inst || { paint: cfg.model.visual.paletteDefault, wheel: cfg.model.compat.wheelSizes[0], installedParts: [], condition: { engine: 100, body: 100, interior: 100, paint: 100 } };
     st.paintHex = inst.paint;
-    st.buildCar(cfg.model, inst, cfg.brands, { lift: cfg.scene === "repair" ? 1.5 : 0 });
+    st.buildCar(cfg.model, inst, cfg.brands, { lift: cfg.scene === "repair" ? 1.5 : cfg.scene === "tire" ? 0.45 : 0 });
     st[ENVS[cfg.scene] || "envStudio"]();
     st.scene.updateMatrixWorld(true);
     st.game = new GAMES[cfg.scene](st, cfg);
-    if (st.fps) { var fh = { wash: "Lekeye yürü, nişangâhı tut ve basılı tut (sol tık / E / Kullan). Tavan için Q ile yüksel.", paint: "Aracın etrafında yürü; nişangâhı boyalı yüzeyde eşit hızda gezdir, aynı yerde bekleme.", inspect: "Aracın etrafında dolaş, Z ile eğil, Q ile yüksel; kusura nişan alıp tıkla.", repair: "Yanıp sönen noktaya yürü, nişan alıp tıkla; ibre yeşildeyken BOŞLUK.", photo: "Doğru açıyı bulana kadar yürü; Q/Z kamera yüksekliği. Gösterge dolunca ÇEK." }[cfg.scene]; if (fh) st.game.hint = fh; }
+    if (st.fps) { var fh = { wash: "Lekeye yürü, nişangâhı tut ve basılı tut (sol tık / E / Kullan). Tavan için Q ile yüksel.", paint: "Aracın etrafında yürü; nişangâhı boyalı yüzeyde eşit hızda gezdir, aynı yerde bekleme.", inspect: "Aracın etrafında dolaş, Z ile eğil, Q ile yüksel; kusura nişan alıp tıkla.", repair: "Yanıp sönen noktaya yürü, nişan alıp tıkla; ibre yeşildeyken BOŞLUK.", tire: "Tekerin yanına çömel (Z), bijonlara nişan alıp tıkla.", photo: "Doğru açıyı bulana kadar yürü; Q/Z kamera yüksekliği. Gösterge dolunca ÇEK." }[cfg.scene]; if (fh) st.game.hint = fh; }
     st.start();
     return {
       dispose: function () { st.dispose(); },

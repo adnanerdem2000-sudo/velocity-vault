@@ -240,6 +240,7 @@
       if (!place || S.race) return;
       if (pv && Math.abs(pv.speed) > 3) { msg("Önce dur"); return; }
       if (place.type === "interior") { if (pv) { msg("Önce araçtan in (F)"); return; } enterRoom(place); return; }
+      if (place.type === "career" && place.interior && !pv) { enterRoom(place); return; } // yaya: iş yerine gir; araçla: hızlı pano
       openPlace(place);
     }
     function openPlace(place) {
@@ -335,7 +336,62 @@
       if (pt.kind === "order") return cafePanel();
       if (pt.kind === "mirror") return outfitPanel(null);
       if (pt.kind === "bank") return bankPanel();
+      if (pt.kind === "manager") return managerPanel();
+      if (pt.kind === "board") { ui.panelKind = null; setPanel('<h2>📋 İş panosu · ' + esc(view.room.place.employer || view.room.place.name) + '</h2>' + careerPanel(view.room.place)); return; }
+      if (pt.kind === "shift") return shiftPanel();
       if (pt.kind === "till") msg("Kasiyer: Ödemeyi kabin yanında, kıyafet deneyince yapıyoruz.");
+    }
+    // ---------- İş yeri: görüşme, mesai, terfi ----------
+    function rankLadder(cur) { return '<div class="ranks">' + E.RANKS.map(function (r, i) { return '<span class="' + (i + 1 < cur ? "done" : i + 1 === cur ? "on" : "") + '">' + r + '</span>'; }).join("") + '</div>'; }
+    function workPlace() { return view.room && view.room.place && view.room.place.career ? view.room.place : null; }
+    function managerPanel(note) {
+      var place = workPlace(); if (!place) return; var st = state(), id = place.career, def = E.careerById[id], info = E.employmentInfo(st, id), lvl = E.careerLevel(st, id);
+      var h = '<h2>👔 ' + esc(E.EMPLOYERS[id] || place.name) + ' · müdür</h2>' + (note ? '<p class="small ' + (note.bad ? "bad" : "good") + '">' + esc(note.text) + '</p>' : '');
+      if (info) {
+        var need = info.nextJobs, prog = need ? Math.min(1, info.progress / need) : 1;
+        h += '<p>“Seni görmek güzel. İşler nasıl gidiyor?”</p>' + rankLadder(info.rank) +
+          '<div class="wlist"><div class="witem"><div><b>' + esc(info.rankName) + '</b><span class="muted small">' + info.jobs + ' iş · ' + info.shifts + ' mesai' + (info.avg != null ? ' · ortalama kalite %' + Math.round(info.avg * 100) : '') + '</span></div><b>+%' + info.bonus + ' iş ücreti</b></div>' +
+          (need ? '<div class="witem"><div><b>Sonraki rütbe: ' + E.RANKS[info.rank] + '</b><span class="muted small">' + info.progress + ' / ' + need + ' iş (2 mesai = 1 iş) · kalite en az %' + Math.round(info.nextQ * 100) + '</span><div class="pbar"><i style="width:' + Math.round(prog * 100) + '%"></i></div></div></div>' : '<div class="witem hl"><div><b>Ortaksın</b><span class="muted small">Bu işletmede gidebileceğin en üst nokta.</span></div></div>') +
+          '<div class="witem"><div><b>Günlük mesai</b><span class="muted small">3 saat · ' + (info.shiftDone ? 'bugün tamamlandı' : 'bugün yapılabilir') + '</span></div><b>' + fmt(info.wage) + '</b></div></div>' +
+          '<div class="row"><button class="btn" data-wact="shift"' + (info.shiftDone ? " disabled" : "") + '>🕘 Mesaiye başla</button><button class="btn ghost" data-wact="work-board">📋 İş panosu</button><button class="btn ghost danger" data-wact="quit">İstifa et</button></div>';
+      } else {
+        h += '<p>“Hoş geldin! ' + esc(def.name) + ' arıyoruz. Biraz konuşalım mı?”</p>' +
+          '<div class="wlist"><div class="witem"><div><b>Ne kazanırsın?</b><span class="muted small">Günlük 3 saatlik mesai (Stajyer ~' + fmt(E.baseWage(id)) + ', rütbeyle artar), iş ücretlerine rütbe primi, ' + (def.tool ? 'ekipman işyerinden (' + esc(def.tool.name) + ' almana gerek yok)' : 'işyerinin müşteri ağı') + '.</span></div></div>' +
+          '<div class="witem"><div><b>Görüşme</b><span class="muted small">Müdür 3 meslek sorusu sorar; en az 2 doğru (bu meslekte seviye 2+ isen 1 doğru yeter). 1 saat sürer. Olumsuz biterse yarın tekrar gelebilirsin.</span></div></div></div>' +
+          rankLadder(0) + '<p class="muted small">Seviyen: ' + (lvl ? E.LEVEL_NAMES[lvl - 1] + ' (' + lvl + ')' : 'yeni') + (lvl >= 3 ? ' · deneyimin sayesinde Eleman olarak başlarsın' : '') + '</p>' +
+          '<div class="row"><button class="btn" data-wact="iv-start">🤝 Görüşmeye başla (1 saat)</button><button class="btn ghost" data-wact="work-board">📋 Serbest işlere bak</button></div>';
+      }
+      ui.panelKind = null; setPanel(h);
+    }
+    function interviewPanel() {
+      var iv = ui.iv, q = iv.qs[iv.i];
+      setPanel('<h2>🤝 İş görüşmesi · soru ' + (iv.i + 1) + '/' + iv.qs.length + '</h2><p class="ivq">“' + esc(q.q) + '”</p><div class="ivopts">' +
+        q.opts.map(function (o, k) { return '<button class="btn ghost ivopt" data-wact="iv-ans" data-k="' + k + '">' + String.fromCharCode(65 + k) + ') ' + esc(o) + '</button>'; }).join("") + '</div>');
+    }
+    function interviewResult(r) {
+      var place = workPlace(), iv = ui.iv; ui.iv = null;
+      var rows = iv.qs.map(function (q, i) { var ok = iv.ans[i] === r.correct[i]; return '<div class="witem"><div><b>' + (ok ? "✅ " : "❌ ") + esc(q.q) + '</b><span class="muted small">Doğru cevap: ' + esc(q.opts[r.correct[i]]) + '</span></div></div>'; }).join("");
+      var h = r.hired ? '<h2>🎉 İşe alındın!</h2><p>“Hoş geldin ekibe. Yarından itibaren seni ' + esc(r.rankName) + ' olarak bekliyoruz — aslında hemen başlayabilirsin.”</p>' + rankLadder(r.rank)
+                      : '<h2>Bu sefer olmadı</h2><p>“Teşekkürler ama şimdilik daha tecrübeli birini arıyoruz. Yarın tekrar uğra.”</p>';
+      h += '<p class="small">' + r.score + ' / ' + r.of + ' doğru</p><div class="wlist">' + rows + '</div>' + (r.hired ? '<div class="row"><button class="btn" data-wact="manager">Müdürle konuş</button></div>' : '');
+      if (r.hired) { toast((E.EMPLOYERS[place.career] || place.name) + ": işe alındın · " + r.rankName, "ok"); if (view.room.manager && view.room.manager.c) view.room.manager.wave = 2; }
+      setPanel(h); api.afterAction(); api.save();
+    }
+    function shiftPanel() {
+      var place = workPlace(); if (!place) return; var st = state(), info = E.employmentInfo(st, place.career);
+      if (!info) { msg("Burada çalışmak için önce ofisteki müdürle görüş"); return; }
+      setPanel('<h2>🧰 Atölye · ' + esc(info.employer) + '</h2><p class="small">' + esc(info.rankName) + ' · bugün ' + E.hoursLeft(st) + ' saat kaldı</p><div class="wlist">' +
+        '<div class="witem"><div><b>🕘 Mesai</b><span class="muted small">3 saat düzenli çalışma: sabit ücret + XP. Günde bir kez.</span></div><button class="btn sm" data-wact="shift"' + (info.shiftDone || E.hoursLeft(st) < 3 ? " disabled" : "") + '>' + fmt(info.wage) + '</button></div>' +
+        '<div class="witem"><div><b>📋 Müşteri işleri</b><span class="muted small">Çalışan primi: iş ücretlerine +%' + info.bonus + '. Her başarılı iş terfiye sayılır.</span></div><button class="btn sm ghost" data-wact="work-board">Panoya bak</button></div></div>');
+    }
+    function careerApp() {
+      var st = state(), h = '<h2>💼 Kariyer</h2><p class="muted small">İşyerlerine yürüyerek gir; ofisteki müdürle görüşüp işe alın, mesai yap, terfi et.</p><div class="wlist">';
+      E.CAREERS.forEach(function (def) {
+        var pl = W.places.find(function (p) { return p.career === def.id; }), info = E.employmentInfo(st, def.id), lvl = E.careerLevel(st, def.id);
+        h += '<div class="witem' + (info ? " hl" : "") + '"><div><b>' + (pl ? pl.icon + " " : "") + esc(def.name) + '</b><span class="muted small">' + (info ? esc(info.employer) + ' · <b>' + esc(info.rankName) + '</b> · mesai ' + fmt(info.wage) + (info.shiftDone ? ' ✓' : '') : (pl ? esc(pl.employer || pl.name) + ' · ' : '') + 'çalışmıyorsun') + ' · seviye ' + lvl + '</span></div>' +
+          (pl ? '<button class="btn sm ghost" data-wact="gps" data-id="' + pl.id + '">📍 GPS</button>' : '') + '</div>';
+      });
+      setPanel(h + '</div>');
     }
     function shopPanel() {
       var st = state(), I = inv();
@@ -395,6 +451,14 @@
       var a = b.dataset.wact, st = state(), pv = Wd.playerVehicle(S);
       switch (a) {
         case "close": closePanel(); break;
+        case "manager": managerPanel(); break;
+        case "work-board": if (workPlace()) setPanel('<h2>📋 İş panosu · ' + esc(workPlace().employer || workPlace().name) + '</h2>' + careerPanel(workPlace())); break;
+        case "iv-start": { var ivr = E.interviewStart(st, workPlace().career); if (!ivr.ok) { managerPanel({ text: ivr.reason, bad: true }); break; } ui.iv = { qs: ivr.questions, i: 0, ans: [] }; interviewPanel(); break; }
+        case "iv-ans": { if (!ui.iv) break; ui.iv.ans.push(+b.dataset.k); ui.iv.i++; if (ui.iv.i < ui.iv.qs.length) interviewPanel(); else interviewResult(E.interviewFinish(st, ui.iv.ans)); break; }
+        case "shift": { var place0 = workPlace(), sr = E.doShift(st, place0.career); if (!sr.ok) { toast(sr.reason, "warn"); break; } toast("Mesai bitti: +" + fmt(sr.wage), "ok"); if (sr.promoted) toast("🎉 Terfi! " + sr.promoted.rankName, "ok"); api.afterAction(); api.save(); managerPanel({ text: "Mesai tamamlandı: +" + fmt(sr.wage) + (sr.promoted ? " · terfi: " + sr.promoted.rankName + "!" : "") }); break; }
+        case "quit": { var qr = E.quitJob(st, workPlace().career); if (qr.ok) { toast("İstifa ettin", "warn"); api.save(); } managerPanel(); break; }
+        case "careers": careerApp(); break;
+        case "gps": { var gp = W.places.find(function (p) { return p.id === b.dataset.id; }); if (gp) { ui.waypoint = { x: gp.x, z: gp.z, name: gp.name }; ui.routeT = 0; closePanel(); msg("GPS: " + gp.name); } break; }
         case "map": toggleMap(); break;
         case "buy": { var it = ITEMS[b.dataset.id]; if (st.balance < it.price) break; st.balance -= it.price; inv()[b.dataset.id] = (inv()[b.dataset.id] || 0) + 1; toast(it.name + " çantaya kondu", "ok"); api.save(); shopPanel(); break; }
         case "use": useItem(b.dataset.id); break;
@@ -468,9 +532,9 @@
       if (!$("#wPanel").hidden && ui.phone) { ui.phone = false; closePanel(); return; }
       ui.phone = true;
       var apps = [["garaj", "🏠", "Garajım"], ["isler", "🧰", "İş panosu"], ["pazar", "🏷️", "Pazar"], ["etkinlik", "🏁", "Etkinlik"], ["modifiye", "⚙️", "Modifiye"], ["koleksiyon", "🏛️", "Koleksiyon"], ["profil", "👤", "Profil"], ["ayarlar", "🔧", "Ayarlar"]];
-      var mpBtn = '<button class="papp" data-wact="mp"><i>👥</i><span>Çok oyunculu</span></button><button class="papp" data-wact="bag"><i>🎒</i><span>Çanta</span></button>';
+      var mpBtn = '<button class="papp" data-wact="mp"><i>👥</i><span>Çok oyunculu</span></button><button class="papp" data-wact="bag"><i>🎒</i><span>Çanta</span></button><button class="papp" data-wact="careers"><i>💼</i><span>Kariyer</span></button>';
       setPanel('<h2>📱 Telefon</h2><div class="phone">' + apps.map(function (a) { return '<button class="papp" data-wact="screen" data-screen="' + a[0] + '"><i>' + a[1] + '</i><span>' + a[2] + '</span></button>'; }).join("") + mpBtn + '</div>' +
-        '<p class="muted small">İşleri yerinde yapmak için haritadaki dükkânlara git: 🧽 yıkama, 🔧 tamir, 🎨 boya, 🔍 ekspertiz, ⚙️ dyno, 🏷️ galeri, 🚖 kurye, 🚛 çekici. Pembe 🏁 noktalar sokak yarışı.</p>');
+        '<p class="muted small">İşyerlerine yürüyerek gir, müdürle görüşüp işe alın: 🧽 yıkama, 🔧 tamir, 🛞 lastik, 🎨 boya, 🔍 ekspertiz, ⚙️ dyno, 🏷️ galeri, 🚖 kurye, 🚛 çekici. Pembe 🏁 noktalar sokak yarışı.</p>');
     }
     function toggleMap() {
       var mp = $("#wMap"); mp.hidden = !mp.hidden; view.paused = !mp.hidden;
@@ -529,7 +593,7 @@
       var stars = ""; for (var i = 1; i <= 5; i++) stars += '<span class="' + (i <= fj.stars ? "" : "off") + '">★</span>';
       setPanel('<h2>' + (fj.perfect ? "Kusursuz iş" : fj.success ? "Teslim edildi" : "Zor teslimat") + '</h2><p class="muted">' + esc(sess.job.title) + ' · ' + esc(sess.job.customer) + '</p><div class="stars">' + stars + '</div>' +
         '<p>Süren <b>' + E.fmtTime(ev.time) + '</b> · hedef ' + E.fmtTime(ev.targetTime) + ' · konfor %' + Math.round(dq.comfort * 100) + (ev.walls ? ' (' + ev.walls + ' çarpma)' : '') + '</p><p class="small muted">' + esc(fj.text) + '</p>' +
-        '<p class="reward">' + (fj.money >= 0 ? "+" : "") + fmt(fj.money) + (fj.tip ? ' <small>(' + fmt(fj.tip) + ' bahşiş)</small>' : '') + ' · +' + fj.xp + ' XP' + (fj.levelUp ? ' · <b>seviye ' + fj.levelUp + '!</b>' : '') + '</p>');
+        '<p class="reward">' + (fj.money >= 0 ? "+" : "") + fmt(fj.money) + (fj.tip ? ' <small>(' + fmt(fj.tip) + ' bahşiş)</small>' : '') + ' · +' + fj.xp + ' XP' + (fj.levelUp ? ' · <b>seviye ' + fj.levelUp + '!</b>' : '') + '</p>' + (fj.promoted ? '<p class="promo">🎉 <b>Terfi!</b> ' + esc(fj.promoted.employer) + ' · artık <b>' + esc(fj.promoted.rankName) + '</b></p>' : ''));
     }
     function failMission(why) {
       if (!S.mission) return; Wd.abortMission(S);

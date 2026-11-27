@@ -57,7 +57,7 @@
   Scene3D.prototype.bindControls = function () {
     var self = this, c = this.canvas, drag = null, moved = 0, pinch = null;
     c.style.touchAction = "none";
-    c.addEventListener("pointerdown", function (e) { drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; moved = 0; c.setPointerCapture(e.pointerId); });
+    c.addEventListener("pointerdown", function (e) { drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; moved = 0; try { c.setPointerCapture(e.pointerId); } catch (_) {} });
     c.addEventListener("pointermove", function (e) {
       if (!drag || e.pointerId !== drag.id) return;
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y; moved += Math.abs(dx) + Math.abs(dy);

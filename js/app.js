@@ -309,8 +309,8 @@
     }).join("") + '</div>';
     return h + '</article>';
   }
-  var SCENE_LABEL = { wash: "Yıkama sahnesi", paint: "Boya kabini", inspect: "Ekspertiz hattı", repair: "Lift ve takım", dyno: "Dyno odası", showroom: "Showroom", photo: "Fotoğraf stüdyosu", drive: "Gerçek sürüş" };
-  var SCENE_DESC = { wash: "süngerle lekeleri sil", paint: "tabancayla eşit kat at, akıtma", inspect: "kusurları bul ve işaretle", repair: "ibre yeşilken vur", dyno: "devri bantta tut", showroom: "müşteriyi ikna et, fiyatı tuttur", photo: "doğru açıyı yakala", drive: "kontrol noktalarına zamanında ve rahat ulaş" };
+  var SCENE_LABEL = { tire: "Lastik lifti", wash: "Yıkama sahnesi", paint: "Boya kabini", inspect: "Ekspertiz hattı", repair: "Lift ve takım", dyno: "Dyno odası", showroom: "Showroom", photo: "Fotoğraf stüdyosu", drive: "Gerçek sürüş" };
+  var SCENE_DESC = { tire: "bijonları sök, lastiği tak, yıldız sırasıyla sık", wash: "süngerle lekeleri sil", paint: "tabancayla eşit kat at, akıtma", inspect: "kusurları bul ve işaretle", repair: "ibre yeşilken vur", dyno: "devri bantta tut", showroom: "müşteriyi ikna et, fiyatı tuttur", photo: "doğru açıyı yakala", drive: "kontrol noktalarına zamanında ve rahat ulaş" };
   var liveJob = null;
   function fmtSec(t) { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ":" + ("0" + (t % 60)).slice(-2); }
   function starsHtml(n) { var h = '<div class="stars">'; for (var i = 1; i <= 5; i++) h += '<span class="' + (i <= n ? "" : "off") + '">★</span>'; return h + '</div>'; }
@@ -369,6 +369,7 @@
     var h = '<h2>' + (r.perfect ? "Mükemmel iş!" : r.success ? "İş tamam" : "İş kötü gitti") + '</h2><p class="muted">' + esc(L.session.job.title) + ' · ' + esc(L.session.job.customer) + '</p>' + starsHtml(r.stars) +
       '<p>Kalite <b>%' + Math.round(r.quality * 100) + '</b></p><p class="small muted">' + esc(r.text) + '</p>' +
       '<p class="reward">' + (r.money >= 0 ? "+" : "") + fmt(r.money) + (r.tip ? ' <small>(' + fmt(r.tip) + ' bahşiş dahil)</small>' : '') + ' · +' + r.xp + ' XP' + (r.levelUp ? ' · <b>' + esc(E.careerById[L.session.job.career].name) + ' seviye ' + r.levelUp + '!</b>' : '') + '</p>' +
+      (r.promoted ? '<p class="promo">🎉 <b>Terfi!</b> ' + esc(r.promoted.employer) + ' · artık <b>' + esc(r.promoted.rankName) + '</b></p>' : '') +
       '<div class="row"><button class="btn" data-act="is-cik">' + (L.fromWorld ? "Şehre dön" : "İş panosuna dön") + '</button></div>';
     var panel = $("#jobResult"); panel.innerHTML = h; panel.hidden = false;
     var hud = $("#jobPause"); if (hud) hud.hidden = true;
@@ -403,7 +404,7 @@
     h += '<h3 class="group">Meslekler<small>' + info.filter(function (c) { return c.level >= 1; }).length + ' / ' + info.length + ' aktif · her meslekte 5 seviye, her seviyede gerçek avantaj</small></h3><div class="meslekler">';
     info.forEach(function (c) {
       var pct = c.level === 0 ? 0 : c.nextXp ? Math.round(100 * (c.xp - c.prevXp) / (c.nextXp - c.prevXp)) : 100;
-      h += '<section class="meslek' + (c.locked ? " locked" : "") + (c.level >= 5 ? " max" : "") + '"><header><div><h3>' + esc(c.def.name) + '</h3><p class="muted small">' + esc(c.def.desc) + '</p></div><div class="lvl"><b>' + (c.level || "—") + '</b><small>' + (c.level ? c.levelName : "kapalı") + '</small></div></header>' +
+      h += '<section class="meslek' + (c.locked ? " locked" : "") + (c.level >= 5 ? " max" : "") + '"><header><div><h3>' + esc(c.def.name) + '</h3><p class="muted small">' + esc(c.def.desc) + '</p>' + (function () { var ei = E.employmentInfo(state, c.def.id); return ei ? '<p class="small good">💼 ' + esc(ei.employer) + ' · ' + esc(ei.rankName) + ' · iş primi +%' + ei.bonus + '</p>' : '<p class="muted small">💼 İşe girmek için şehirde ' + esc(E.EMPLOYERS[c.def.id] || "iş yerine") + ' git, müdürle görüş.</p>'; })() + '</div><div class="lvl"><b>' + (c.level || "—") + '</b><small>' + (c.level ? c.levelName : "kapalı") + '</small></div></header>' +
         '<i class="bar"><b style="width:' + pct + '%"></b></i><p class="muted small">' + (c.level === 0 ? 'Henüz iş yapılmadı · ilk işle Çırak olursun' : c.nextXp ? c.xp + ' / ' + c.nextXp + ' XP' + ' · ' + c.jobs + ' iş · ' + fmt(c.earned) : 'En üst seviye · ' + c.jobs + ' iş · ' + fmt(c.earned)) + '</p>';
       if (c.locked) h += '<p class="small bad">🔒 ' + esc(c.lockReason) + '</p>' + (c.tool ? '<button class="btn sm" data-act="alet-al" data-id="' + c.tool.id + '"' + (state.balance < c.tool.price ? " disabled" : "") + '>' + esc(c.tool.name) + ' al · ' + fmt(c.tool.price) + '</button>' : '');
       h += '<ul class="perks">' + c.perks.map(function (p) { return '<li class="' + (p.active ? "on" : "") + '"><i>' + (p.active ? "✓" : p.level) + '</i>' + esc(p.text) + '</li>'; }).join("") + '</ul>';
@@ -839,7 +840,7 @@
     h += '<section class="pbox"><h3>Kayıt</h3><p class="muted small">Oyun her işlemden sonra tarayıcıya kaydedilir. Başka bir cihaza taşımak için kayıt metnini kopyala.</p><div class="row"><button class="btn sm ghost" data-act="disa">Kayıt metnini göster</button><button class="btn sm ghost" data-act="ice-ac">Kayıt metni yükle</button><button class="btn sm danger" data-act="yeni-oyun">Yeni oyun</button></div>' +
       '<div class="io" id="ioBox" hidden><label for="ioText">Kayıt metni (JSON)</label><textarea id="ioText"></textarea><div class="row"><button class="btn sm" data-act="ice">İçe aktar</button><button class="btn sm ghost" data-act="io-kapat">Kapat</button></div></div>' +
       '<div class="io" id="resetBox" hidden>Mevcut kayıt silinecek. Emin misin? <div class="row"><button class="btn sm danger" data-act="yeni-oyun" data-confirm="1">Evet, sıfırla</button><button class="btn sm ghost" data-act="reset-iptal">Vazgeç</button></div></div></section>';
-    h += '<section class="pbox"><h3>Hakkında</h3><p class="muted small">Velocity Vault prototip v1.3 (binalar ve sokak hayatı) · ' + D.cars.filter(function (m) { return !m.restorationOf; }).length + ' model, ' + Object.keys(D.brands).length + ' marka, ' + D.collections.length + ' koleksiyon seti, ' + E.EVENTS.length + ' etkinlik türü. Tüm markalar ve modeller kurgusaldır.</p></section>';
+    h += '<section class="pbox"><h3>Hakkında</h3><p class="muted small">Velocity Vault prototip v1.4 (meslekler ve iş görüşmeleri) · ' + D.cars.filter(function (m) { return !m.restorationOf; }).length + ' model, ' + Object.keys(D.brands).length + ' marka, ' + D.collections.length + ' koleksiyon seti, ' + E.EVENTS.length + ' etkinlik türü. Tüm markalar ve modeller kurgusaldır.</p></section>';
     return h;
   }
 

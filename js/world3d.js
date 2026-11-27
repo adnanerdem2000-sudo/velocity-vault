@@ -644,7 +644,7 @@
     c.addEventListener("pointerdown", function (e) {
       self.audio.init();
       if (e.pointerType === "mouse") { if (document.pointerLockElement !== c && c.requestPointerLock) { try { c.requestPointerLock(); } catch (er) {} } return; }
-      self.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; c.setPointerCapture(e.pointerId);
+      self.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { c.setPointerCapture(e.pointerId); } catch (_) {}
     });
     c.addEventListener("pointermove", function (e) { if (self.drag && e.pointerId === self.drag.id) { self.look((e.clientX - self.drag.x) * 1.6, (e.clientY - self.drag.y) * 1.6); self.drag.x = e.clientX; self.drag.y = e.clientY; } });
     c.addEventListener("pointerup", function () { self.drag = null; }); c.addEventListener("pointercancel", function () { self.drag = null; });
@@ -749,7 +749,7 @@
   WorldView.prototype.setOutfit = function (o) { this.opts.outfit = o; if (this.playerRig) { this.scene.remove(this.playerRig.root); this.playerRig = null; } if (this.room) this.room.setPlayerLook(this.playerLook()); };
   WorldView.prototype.enterRoom = function (place) {
     if (!root.VVInteriors) return null;
-    var room = new root.VVInteriors.Room(place.interior, { seed: place.id.length * 131 + Math.round(place.x) });
+    var room = new root.VVInteriors.Room(place.interior, { seed: place.id.length * 131 + Math.round(place.x), career: place.career, employer: place.employer, color: place.color });
     room.resize(this.camera.aspect); room.setPlayerLook(this.playerLook()); room.setDay(this.night || 0); room.place = place;
     if (root.VVCar3D && root.VVCar3D.envFor) room.scene.environment = root.VVCar3D.envFor(this.renderer, "day");
     if (this.audio.master) this.audio.master.gain.value = 0;
