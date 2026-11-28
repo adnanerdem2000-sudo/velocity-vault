@@ -235,6 +235,7 @@
     fillArea(300, 545, 300, 545, 12, [24, 44], [18, 32], [8, 13], "warehouse", "liman", 6);
     fillArea(-545, -300, 300, 545, 12, [24, 44], [18, 32], [8, 13], "warehouse", "sanayi", 6);
     fillArea(30, 545, -545, -300, 6, [20, 30], [16, 22], [6, 10], "hangar", "havaalani", 8);
+    W.reserved.push({ x: 1185, z: -390, hx: 14, hz: 14 }, { x: 1150, z: -400, hx: 14, hz: 14 }, { x: 1222, z: -300, hx: 14, hz: 14 }, { x: 1225, z: -445, hx: 8, hz: 8 });
     fillArea(950, 1195, -415, 115, 16, [16, 30], [14, 26], [9, 26], "hotel", "ada", 7);
     fillArea(950, 1195, -415, 115, 10, [10, 15], [9, 13], [6, 9], "villa", "ada", 7);
     W.props.push({ type: "lighthouse", x: 1225, z: -445 }); collider(1225, -445, 3, 3, "lighthouse");
@@ -324,6 +325,23 @@
         desc: { market: "İçeri gir: atıştırmalık, tamir kiti, nitro… Kasada dikkat!", kafe: "Kahve iç, zamanı uzat. Kasada fırsat var.", giyim: "Karakterinin kıyafetini değiştir.", banka: "Paranı yatır: polis cezası bankadaki paraya dokunamaz." }[D2[0]] });
       bd.door = { face: fc, x: dx, z: dz, color: D2[3], name: D2[1], icon: D2[2] };
     }
+    // ---- Evler: başlangıç dairesi + satılık evler (yola bakan cephede kapı) ----
+    function homeDoor(bd, def) {
+      var ne = nearestEdge(W, bd.x, bd.z, 120); if (!ne) return null;
+      var dx = ne.x - bd.x, dz = ne.z - bd.z, hx = bd.w / 2, hz = bd.d / 2, nrm = Math.abs(dx) / hx > Math.abs(dz) / hz ? [Math.sign(dx), 0] : [0, Math.sign(dz)];
+      var px = bd.x + nrm[0] * (hx + 1.1), pz = bd.z + nrm[1] * (hz + 1.1);
+      if (isWaterAt(W, px, pz) || W.places.some(function (pl) { return hypot(pl.x - px, pl.z - pz) < 25; })) return null;
+      if (W.colliders.some(function (c) { return !c.breakable && c !== bd.col && Math.abs(c.x - px) < c.hx + 0.5 && Math.abs(c.z - pz) < c.hz + 0.5; })) return null;
+      var pl = Object.assign({ type: "home", interior: "ev", x: px, z: pz, radius: 2.4, building: bd.id, out: Math.atan2(nrm[1], nrm[0]) }, def);
+      bd.door = { face: "x", x: px, z: pz, color: def.color, name: def.name, icon: def.icon }; bd.home = def.id; W.places.push(pl); return pl;
+    }
+    function pickHome(filter, sortFn, def) { var c = W.buildings.filter(function (b) { return !b.place && !b.door && !b.home && filter(b); }).sort(sortFn); for (var i = 0; i < c.length; i++) { if (homeDoor(c[i], def)) return true; } return false; }
+    var gar0 = W.places.find(function (p) { return p.id === "garaj"; });
+    pickHome(function (b) { return (b.kind === "apartment" || b.kind === "office") && b.w > 14 && b.d > 14; }, function (a, b) { return hypot(a.x - gar0.x, a.z - gar0.z) - hypot(b.x - gar0.x, b.z - gar0.z); }, { id: "ev_daire", home: "daire", price: 0, name: "Başlangıç Dairen", icon: "🏠", color: "#e8903a", desc: "Senin evin: salon, yatak odası, mutfak. Yatağında uyuyunca gün biter." });
+    pickHome(function (b) { return b.district === "sahil" && b.w > 16; }, function (a, b) { return a.x - b.x; }, { id: "ev_rezidans", home: "rezidans", price: 450000, name: "Sahil Rezidans", icon: "🏢", color: "#2bb5a0", desc: "Deniz manzaralı modern daire." });
+    pickHome(function (b) { return b.kind === "villa" && b.district === "tepe"; }, function (a, b) { return (a.x + a.z) - (b.x + b.z); }, { id: "ev_villa", home: "villa", price: 1200000, name: "Tepe Villası", icon: "🏡", color: "#c9a66b", desc: "Şömineli, mermer zeminli geniş villa." });
+    pickHome(function (b) { return b.district === "ada" && b.kind === "villa"; }, function (a, b) { return b.x - a.x; }, { id: "ev_yali", home: "yali", price: 2500000, name: "Martı Adası Yalısı", icon: "🏝️", color: "#1d6fd8", desc: "Adada denize sıfır yalı." });
+    pickHome(function (b) { return b.kind === "tower" && b.district === "merkez"; }, function (a, b) { return b.h - a.h; }, { id: "ev_cati", home: "penthouse", price: 4500000, name: "Gökdelen Çatı Katı", icon: "🌃", color: "#e07b00", desc: "Şehrin en yüksek kulesinde cam duvarlı çatı katı." });
     // Hurdacı: çalıntı araç alıcısı (limanda, konteynerlerin arkasında)
     // Marina, havacılık, ada: kiralık deniz/hava araçları; park hâlindekiler çalınabilir
     W.places.push({ id: "marina", type: "craft", fleet: ["jetski", "surat", "yat"], name: "Vault Marina", icon: "⚓", color: "#1d8fd8", x: 588, z: -60, radius: 5, desc: "Jetski, sürat teknesi ve yat kirala. Denize açıl!", spawns: { boat: { x: 611, z: -60, h: 0 } } });
@@ -906,7 +924,7 @@
     var helis = units.filter(function (v) { return v.ai.type === "policeHeli"; }).length, wantH = stars >= 5 ? 2 : stars >= 3 ? 1 : 0;
     if (helis < wantH && S.t > (S.heliNext || 0)) {
       S.heliNext = S.t + 8; var a0 = S.rng() * Math.PI * 2, hx = px + Math.cos(a0) * 230, hz = pz + Math.sin(a0) * 230;
-      var hv = addVehicle(S, C.params("polisheli"), hx, hz, a0 + Math.PI, { model: C.model("polisheli"), police: true, ai: { type: "policeHeli", ang: S.rng() * 6.28 }, driven: true }); hv.y = 70; hv.rotor = 1;
+      var hv = addVehicle(S, C.params("polisheli"), hx, hz, a0 + Math.PI, { model: C.model("polisheli"), police: true, ai: { type: "policeHeli", ang: S.rng() * 6.28 }, driven: true }); hv.y = Math.max(70, C.maxRoof(W, hx, hz, 40) + 20); hv.rotor = 1;
       S.ctx.events.push({ t: S.t, type: "policeHeli" });
     }
     // deniz: oyuncu sudaysa sahil güvenlik
@@ -960,8 +978,9 @@
   function policeHeliInput(W, S, c, dt) {
     var T0 = policeTarget(W, S), ai = c.ai; ai.ang = (ai.ang || 0) + dt * (T0.seen ? 0.35 : 0.2);
     var r0 = T0.seen ? 26 : 70, tx = T0.x + Math.cos(ai.ang) * r0, tz = T0.z + Math.sin(ai.ang) * r0;
-    var ty = Math.max(40, (T0.P.y || 0) + 30, groundAt(W, tx, tz) + 25);
-    return C.heliInput(c, tx, tz, ty, 10);
+    var ty = Math.max(40, (T0.P.y || 0) + 30, C.maxRoof(W, tx, tz, 45) + 16, C.maxRoof(W, c.x, c.z, 45) + 16, C.maxRoof(W, c.x + Math.cos(c.heading) * 40, c.z + Math.sin(c.heading) * 40, 40) + 16);
+    var inp0 = C.heliInput(c, tx, tz, ty, 10); if (c.y < ty - 6) inp0.throttle = Math.min(inp0.throttle, 0.25); // önce irtifa al, sonra ilerle
+    return inp0;
   }
   function policeBoatInput(W, S, c) {
     var T0 = policeTarget(W, S); return C.boatInput(c, T0.x, T0.z, c.ai);

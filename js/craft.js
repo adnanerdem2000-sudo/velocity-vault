@@ -66,11 +66,13 @@
   }
 
   // ---- Bina çarpışması (havada): çatı yüksekliğinin altındaysa yan duvar ----
-  function hitBuilding(W, x, z, y) {
-    var near = W.colGrid.query(x, z, 3);
-    for (var i = 0; i < near.length; i++) { var c = near[i]; if (c.kind !== "building" || !c.h) continue; if (Math.abs(x - c.x) < c.hx + 0.8 && Math.abs(z - c.z) < c.hz + 0.8 && y < c.h - 0.4) return c; }
+  function hitBuilding(W, x, z, y, r) { // r: kanat / rotor yarıçapı — gövdeyle birlikte uçlar da binaya giremez
+    r = r || 0.8; var near = W.colGrid.query(x, z, r + 3);
+    for (var i = 0; i < near.length; i++) { var c = near[i]; if (c.kind !== "building" || !c.h) continue; if (Math.abs(x - c.x) < c.hx + r && Math.abs(z - c.z) < c.hz + r && y < c.h - 0.4 && !(Math.abs(x - c.x) < c.hx && Math.abs(z - c.z) < c.hz && y >= c.h - 0.6)) return c; }
     return null;
   }
+  function reach(c) { return c.p.kind === "heli" ? Math.max(1.5, (c.p.rotor || 10) * 0.42) : c.p.kind === "plane" ? Math.max(1.5, (c.p.span || 9) * 0.42) : 0.8; }
+  function maxRoof(W, x, z, rad) { var m = 0; W.colGrid.query(x, z, rad).forEach(function (c) { if (c.kind === "building" && c.h && Math.abs(x - c.x) < c.hx + rad && Math.abs(z - c.z) < c.hz + rad) m = Math.max(m, c.h); }); return m; }
 
   // ---- Helikopter ----
   function stepHeli(W, c, input, dt, ctx) {
@@ -83,9 +85,11 @@
       c.vx = Math.cos(c.heading) * c.speed; c.vz = Math.sin(c.heading) * c.speed; return;
     }
     if (input) { c.throttle = clamp(input.throttle || 0, 0, 1); c.brake = clamp(input.brake || 0, 0, 1); c.steer = clamp(input.steer || 0, -1, 1); c.up = (input.nitro ? 1 : 0) - (input.handbrake ? 1 : 0); }
-    c.rotor = clamp((c.rotor || 0) + dt * (c.driven || c.ai ? 0.7 : -0.25), 0, 1);
-    var lift = c.rotor >= 0.85, wantVy = lift ? (c.up || 0) * p.climb * (1 - 0.4 * (c.damage || 0) / 100) : -2;
+    c.rotor = clamp((c.rotor || 0) + dt * (c.driven || c.ai ? 1.1 : -0.25), 0, 1);
+    var lift = c.rotor >= 0.85, climbK = 1 - 0.4 * (c.damage || 0) / 100, wantVy = lift ? (c.up || 0) * p.climb * climbK : -2;
     if (lift && !c.up && c.y > g0 + 0.5) wantVy = 0; // havada asılı kal
+    if (lift && !c.up && c.throttle > 0 && c.y < g0 + 4) wantVy = p.climb * 0.55 * climbK; // W: yerden kendiliğinden kalkar, 4 m'ye çıkar
+    c.liftReady = lift;
     c.vy = lerp(c.vy, wantVy, 1 - Math.pow(0.02, dt));
     var air = c.y > g0 + 0.3, fwd = air ? (c.throttle - c.brake * 0.45) : 0, top = p.topSpeed * (1 - 0.25 * (c.damage || 0) / 100);
     var ds = fwd * top - c.speed; c.speed += clamp(ds, -p.accel * dt, p.accel * dt);
@@ -94,7 +98,7 @@
     var fx = Math.cos(c.heading), fz = Math.sin(c.heading), k = 1 - Math.pow(0.04, dt);
     c.vx = lerp(c.vx, fx * c.speed, k); c.vz = lerp(c.vz, fz * c.speed, k);
     var ox = c.x, oz = c.z; c.x += c.vx * dt; c.z += c.vz * dt;
-    var hb = hitBuilding(W, c.x, c.z, c.y);
+    var hb = hitBuilding(W, c.x, c.z, c.y, reach(c));
     if (hb) { var mag = Math.hypot(c.vx, c.vz); c.x = ox; c.z = oz; c.speed *= -0.3; c.vx *= -0.3; c.vz *= -0.3; if (mag > 3) { c.damage = Math.min(100, (c.damage || 0) + 6 + mag * 0.9); ctx.events.push({ t: t, type: "wall", car: c.id, what: "building", mag: mag }); } }
     var g = groundOf(W, c.x, c.z), floor = g + (W.isWater(c.x, c.z) ? 0.35 : 0);
     c.y += c.vy * dt;
@@ -127,7 +131,7 @@
       c.speed = clamp(c.speed + acc * dt, -3, top); if (!c.throttle && Math.abs(c.speed) < 0.3) c.speed = 0;
       c.heading += c.steer * p.turn * 1.4 * clamp(Math.abs(c.speed) / 6, 0, 1) * (1 - clamp((c.speed - 15) / 40, 0, 0.8)) * dt * Math.sign(c.speed || 1);
       c.roll = lerp(c.roll || 0, 0, 1 - Math.pow(0.01, dt));
-      if (c.up > 0 && c.speed >= p.vRot) { c.vy = 3 + p.climb * 0.3; c.y = g0 + 0.4; ctx.events.push({ t: t, type: "takeoff", car: c.id }); }
+      if ((c.up > 0 || c.throttle > 0) && c.up >= 0 && c.speed >= p.vRot) { c.vy = 3 + p.climb * 0.3; c.y = g0 + 0.4; c.climbOut = 3; ctx.events.push({ t: t, type: "takeoff", car: c.id }); } // hız yeterince yüksekse W ile de kalkar
       else { c.vy = 0; c.y = g0; }
       c.pitch = lerp(c.pitch || 0, c.up > 0 && c.speed > p.vRot * 0.8 ? -0.12 : 0, 1 - Math.pow(0.05, dt));
     } else {
@@ -135,6 +139,7 @@
       c.speed += clamp(target - c.speed, -p.accel * 0.6 * dt, p.accel * dt);
       c.speed -= Math.max(0, c.vy) * 0.12 * dt;
       var stall = c.speed < p.stall, wantVy = stall ? -9 : (c.up || 0) * p.climb * clamp(c.speed / (p.stall * 1.3), 0, 1);
+      if (c.climbOut > 0) { c.climbOut -= dt; if (!c.up && !stall) wantVy = p.climb * 0.55; } // kalkıştan sonra kısa otomatik tırmanış
       c.vy = lerp(c.vy, wantVy, 1 - Math.pow(0.08, dt));
       c.roll = lerp(c.roll || 0, c.steer * 0.75, 1 - Math.pow(0.03, dt));
       c.heading += (c.roll || 0) * p.turn * clamp(c.speed / 30, 0.5, 1.4) * dt;
@@ -146,7 +151,7 @@
     var fx = Math.cos(c.heading), fz = Math.sin(c.heading); c.vx = fx * c.speed; c.vz = fz * c.speed;
     var ox = c.x, oz = c.z; c.x += c.vx * dt; c.z += c.vz * dt;
     if (air) {
-      var hb = hitBuilding(W, c.x, c.z, c.y);
+      var hb = hitBuilding(W, c.x, c.z, c.y, reach(c));
       var g = groundOf(W, c.x, c.z), wet = W.isWater(c.x, c.z);
       if (hb) crash(c, ctx, t, "building");
       else if (c.y <= g + 0.3) { // iniş
@@ -182,5 +187,5 @@
     return inp;
   }
 
-  return { TYPES: TYPES, params: params, model: model, isAir: isAir, isBoat: isBoat, airborne: airborne, step: step, stepBoat: stepBoat, stepHeli: stepHeli, stepPlane: stepPlane, heliInput: heliInput, boatInput: boatInput, hitBuilding: hitBuilding };
+  return { maxRoof: maxRoof, reach: reach, TYPES: TYPES, params: params, model: model, isAir: isAir, isBoat: isBoat, airborne: airborne, step: step, stepBoat: stepBoat, stepHeli: stepHeli, stepPlane: stepPlane, heliInput: heliInput, boatInput: boatInput, hitBuilding: hitBuilding };
 });

@@ -112,7 +112,7 @@ with sync_playwright() as p:
         pg.keyboard.press("m"); pg.wait_for_timeout(400)
         check(f"[{label}] M ile harita kapanır", not pg.locator("#wMap").is_visible())
         pg.click("[data-wact=phone]"); pg.wait_for_timeout(300)
-        check(f"[{label}] telefon uygulamaları", pg.locator(".papp").count() == 10)
+        check(f"[{label}] telefon uygulamaları", pg.locator(".papp").count() == 13)
         pg.click(".papp[data-screen=garaj]"); pg.wait_for_timeout(600)
         check(f"[{label}] telefondan garaj ekranına geçilir, şehir gizlenir", not pg.locator("#world").is_visible() and pg.locator(".nav button.on").text_content() == "Garajım")
         pg.click(".nav button[data-screen=sehir]"); pg.wait_for_timeout(800)

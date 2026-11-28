@@ -49,6 +49,22 @@
     }
     function ownVehicle() { return S.vehicles.find(function (v) { return v.own; }); }
     // ---------- Filo: satın alınan tekne ve hava araçları ----------
+    // ---------- Evler ----------
+    function homes() { var st = state(); if (!st.homes) st.homes = ["ev_daire"]; if (!st.residence) st.residence = "ev_daire"; return st.homes; }
+    function ownsHome(id) { return homes().indexOf(id) >= 0; }
+    function homePanel(place) {
+      var st = state(), own = ownsHome(place.id), HT = root.VVInteriors && root.VVInteriors.HOME_TIERS[place.home], res = st.residence === place.id;
+      var h = '<div class="wlist"><div class="witem' + (own ? " hl" : "") + '"><div><b>' + (own ? "✅ Bu ev senin" + (res ? " · ikametin" : "") : "Satılık · " + fmt(place.price)) + '</b><span class="muted small">' + (HT ? HT.W + "×" + HT.D + " m · " : "") + 'salon, yatak odası, mutfak' + (HT && HT.fireplace ? ", şömine" : "") + (HT && HT.glass ? ", cam duvar" : "") + '</span></div></div></div>';
+      h += own ? '<div class="row"><button class="btn" data-wact="home-enter">🚪 Eve gir</button></div>'
+               : '<div class="row"><button class="btn ghost" data-wact="home-tour">👀 Evi gez</button><button class="btn" data-wact="home-buy"' + (st.balance < place.price ? " disabled" : "") + '>Satın al · ' + fmt(place.price) + '</button></div><p class="muted small">Ev sahibi olunca yatağında uyuyup güne orada başlarsın; itibarın artar.</p>';
+      return h;
+    }
+    function homesApp() {
+      var st = state(), h = '<h2>🏠 Evler</h2><p class="muted small">İkametin: <b>' + esc((W.places.find(function (p) { return p.id === st.residence; }) || {}).name || "—") + '</b>. Evine yürüyerek gir (E); yatakta uyuyunca gün biter.</p><div class="wlist">';
+      W.places.filter(function (p) { return p.type === "home"; }).forEach(function (p) { var own = ownsHome(p.id);
+        h += '<div class="witem' + (own ? " hl" : "") + '"><div><b>' + p.icon + ' ' + esc(p.name) + '</b><span class="muted small">' + (own ? (st.residence === p.id ? "senin · ikamet" : "senin") : "satılık · " + fmt(p.price)) + ' · ' + esc(Wd.areaAt(W, p.x, p.z).name) + '</span></div><button class="btn sm ghost" data-wact="gps" data-id="' + p.id + '">📍 GPS</button></div>'; });
+      setPanel(h + '</div>');
+    }
     function fleet() { var st = state(); st.fleet = st.fleet || []; return st.fleet; }
     function fleetRec(id) { return fleet().find(function (f) { return f.id === id; }); }
     function craftPrice(type) { return Wd.Craft.TYPES[type].value; }
@@ -190,7 +206,7 @@
     function handleEvent(ev) {
       var st = state(), pv = Wd.playerVehicle(S);
       switch (ev.type) {
-        case "enter": var v = S.vehicles.find(function (q) { return q.id === ev.car; }); if (v) { var kind = v.p.kind; msg((v.own ? "" : v.rental || v.rented ? "Kiralık · " : "") + v.model.brand + " " + v.model.model + (kind === "heli" ? " · Shift yüksel, Boşluk alçal, W ileri" : kind === "plane" ? " · W gaz; " + Math.round(v.p.vRot * 3.6) + " km/s'de Shift ile kalk" : kind === "boat" ? " · W gaz, A/D dümen" : "")); } break;
+        case "enter": var v = S.vehicles.find(function (q) { return q.id === ev.car; }); if (v) { var kind = v.p.kind; msg((v.own ? "" : v.rental || v.rented ? "Kiralık · " : "") + v.model.brand + " " + v.model.model + (kind === "heli" ? " · W: kalk/ileri · Shift/Q yüksel · Boşluk/Z alçal" : kind === "plane" ? " · W'ye bas: " + Math.round(v.p.vRot * 3.6) + " km/s'de kendiliğinden kalkar · Shift/Q burun yukarı · Boşluk/Z aşağı" : kind === "boat" ? " · W gaz, A/D dümen" : "")); } break;
         case "exitBlocked": msg("⚠️ " + ev.reason); break;
         case "craftTheft": { var tv0 = S.vehicles.find(function (q) { return q.id === ev.car; }); crime().carjacks++; msg("🚨 " + (tv0 ? tv0.model.brand + " " + tv0.model.model : "Araç") + " çalındı! Polis haberdar olabilir"); api.save(); break; }
         case "roadblock": msg("🚧 İleride polis barikatı!"); break;
@@ -235,11 +251,14 @@
       $("#wArea").textContent = view.room ? "İçeride · " + view.room.place.name : (ne && ne.d < ne.edge.w / 2 + 6 ? ne.edge.name + " · " : "") + area.name;
       if (ui.mini) ui.mini.style.visibility = view.room ? "hidden" : "";
       var stars = S.wanted.stars, se = $("#wStars"); se.innerHTML = stars ? '<span class="on">' + "★".repeat(stars) + '</span><span>' + "★".repeat(5 - stars) + '</span>' : ""; se.classList.toggle("flash", stars > 0 && !!S.wanted.searching); se.title = S.wanted.searching ? "Polis seni arıyor — gözden uzak kal" : "";
-      $("#wSpeed").hidden = !pv; $("#wX").hidden = !!pv || view.footCam > 0;
+      $("#wSpeed").hidden = !pv; if (!pv && ui.tmode && ui.tmode !== "car") { ui.tmode = "car"; var nb1 = document.querySelector('.wtouch [data-touch="nitro"]'), hb1 = document.querySelector('.wtouch [data-touch="hb"]'); if (nb1) { nb1.textContent = "N"; nb1.classList.remove("airbtn"); } if (hb1) { hb1.textContent = "El f."; hb1.style.visibility = ""; hb1.classList.remove("airbtn"); } } $("#wX").hidden = !!pv || view.footCam > 0;
       if (view.camChanged) { msg("🎥 " + view.camChanged); view.camChanged = null; }
       if (pv) {
         var air0 = pv.p.kind === "heli" || pv.p.kind === "plane";
-        $("#wKmh").textContent = Math.round(Math.abs(pv.speed) * 3.6); $("#wGear").textContent = air0 ? "km/s · ↑ " + Math.round(Math.max(0, (pv.y || 0) - Wd.groundAt(W, pv.x, pv.z))) + " m" : pv.p.kind === "boat" ? "km/s · deniz" : "km/s · " + (pv.gear < 0 ? "R" : pv.gear) + ". vites";
+        var tmode = air0 ? "air" : pv.p.kind === "boat" ? "boat" : "car";
+        if (ui.tmode !== tmode) { ui.tmode = tmode; var nb = document.querySelector('.wtouch [data-touch="nitro"]'), hb0 = document.querySelector('.wtouch [data-touch="hb"]'); if (nb) nb.textContent = tmode === "air" ? "▲ Yüksel" : "N"; if (hb0) { hb0.textContent = tmode === "air" ? "▼ Alçal" : "El f."; hb0.style.visibility = tmode === "boat" ? "hidden" : ""; } if (nb) nb.classList.toggle("airbtn", tmode === "air"); if (hb0) hb0.classList.toggle("airbtn", tmode === "air"); }
+        var onGround0 = air0 && (pv.y || 0) <= Wd.groundAt(W, pv.x, pv.z) + 0.3;
+        $("#wKmh").textContent = Math.round(Math.abs(pv.speed) * 3.6); $("#wGear").textContent = pv.p.kind === "plane" && onGround0 ? "km/s · kalkış " + Math.round(pv.p.vRot * 3.6) + " km/s" : pv.p.kind === "heli" && onGround0 && !pv.liftReady ? "km/s · rotor ısınıyor…" : air0 ? "km/s · ↑ " + Math.round(Math.max(0, (pv.y || 0) - Wd.groundAt(W, pv.x, pv.z))) + " m" : pv.p.kind === "boat" ? "km/s · deniz" : "km/s · " + (pv.gear < 0 ? "R" : pv.gear) + ". vites";
         $("#wNitro").style.width = (pv.nitro / Math.max(0.1, pv.p.nitroMax) * 100) + "%";
         var dm = pv.damage || 0, hd = $("#wDmg"); hd.style.width = dm + "%"; hd.style.background = dm > 70 ? "#e34f4f" : dm > 35 ? "#e8c15a" : "#2fbf71"; $("#wDmgPct").textContent = Math.round(dm) + "%";
       }
@@ -249,7 +268,7 @@
       else if (!pv) { var cj = !Wd.nearestEnterable(S, pl.x, pl.z, 3.5) && Wd.nearestCarjack(S, pl.x, pl.z); if (cj) pr = "<kbd>F</kbd> Aracı çal · " + esc(cj.model.brand + " " + cj.model.model); }
       if (view.room) {}
       else if (!pv) { var car = Wd.nearestEnterable(S, pl.x, pl.z, 3.5); if (car) pr = "<kbd>F</kbd> " + (car.own ? "Bin" : car.rental ? "Kiralığa bin" : "Bin") + " · " + esc(car.model.brand + " " + car.model.model); }
-      else if ((pv.p.kind === "heli" || pv.p.kind === "plane") && (pv.y || 0) > Wd.groundAt(W, pv.x, pv.z) + 1) pr = pv.p.kind === "heli" ? "<kbd>Shift</kbd> yüksel · <kbd>Boşluk</kbd> alçal" : "<kbd>Shift</kbd> burun yukarı · <kbd>Boşluk</kbd> aşağı";
+      else if ((pv.p.kind === "heli" || pv.p.kind === "plane") && (pv.y || 0) > Wd.groundAt(W, pv.x, pv.z) + 1) pr = pv.p.kind === "heli" ? "<kbd>Shift</kbd>/<kbd>Q</kbd> yüksel · <kbd>Boşluk</kbd>/<kbd>Z</kbd> alçal" : "<kbd>Shift</kbd>/<kbd>Q</kbd> burun yukarı · <kbd>Boşluk</kbd>/<kbd>Z</kbd> aşağı";
       else if (Math.abs(pv.speed) < 4) pr = "<kbd>F</kbd> İn";
       if (place && !S.race) pr = (pr ? pr + " &nbsp; " : "") + "<kbd>E</kbd> " + esc(place.name);
       var pe = $("#wPrompt"); if (pe.innerHTML !== pr) pe.innerHTML = pr; pe.classList.toggle("show", !!pr);
@@ -280,14 +299,17 @@
 
     // ---------- Mekân etkileşimi ----------
     function panelOpen() { var p = $("#wPanel"); return (p && !p.hidden) || ($("#wPause") && !$("#wPause").hidden); }
-    function setPanel(html) { ui.panelKind = null; var p = $("#wPanel"); p.innerHTML = html + '<div class="row"><button class="btn ghost" data-wact="close">Kapat (Esc)</button></div>'; p.hidden = false; view.paused = true; if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); }
-    function closePanel() { if (ui.outfit && view.room) { ui.outfit = null; view.room.showcase = false; view.room.setPlayerLook(view.playerLook()); } if (view.room) view.room.frozen = false; var wp = $("#wPanel"); if (wp) wp.classList.remove("side"); if (mp) mp.closed(); ui.panelKind = null; $("#wPanel").hidden = true; $("#wPause").hidden = true; panelPlace = null; view.paused = false; view.last = performance.now(); }
+    function releaseKeys() { if (view) { Object.keys(view.keys).forEach(function (k) { view.keys[k] = false; }); Object.keys(view.pressed).forEach(function (k) { view.pressed[k] = false; }); } }
+    function setPanel(html) { releaseKeys(); ui.panelKind = null; var p = $("#wPanel"); p.innerHTML = html + '<div class="row"><button class="btn ghost" data-wact="close">Kapat (Esc)</button></div>'; p.hidden = false; view.paused = true; if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); }
+    function closePanel() { releaseKeys(); if (ui.outfit && view.room) { ui.outfit = null; view.room.showcase = false; view.room.setPlayerLook(view.playerLook()); } if (view.room) view.room.frozen = false; var wp = $("#wPanel"); if (wp) wp.classList.remove("side"); if (mp) mp.closed(); ui.panelKind = null; $("#wPanel").hidden = true; $("#wPause").hidden = true; panelPlace = null; view.paused = false; view.last = performance.now(); }
     function interact() {
+      ui.interactN = (ui.interactN || 0) + 1;
       var pv = Wd.playerVehicle(S), px = pv ? pv.x : S.player.x, pz = pv ? pv.z : S.player.z, place = Wd.nearestPlace(W, px, pz, pv ? 5 : 0.5);
       if (!place || S.race) return;
       if (pv && Math.abs(pv.speed) > 3) { msg("Önce dur"); return; }
       if (place.type === "interior") { if (pv) { msg("Önce araçtan in (F)"); return; } enterRoom(place); return; }
       if (place.type === "career" && place.interior && !pv) { enterRoom(place); return; } // yaya: iş yerine gir; araçla: hızlı pano
+      if (place.type === "home") { if (pv) { msg("Önce araçtan in (F)"); return; } if (ownsHome(place.id)) { enterRoom(place); return; } }
       openPlace(place);
     }
     function openPlace(place) {
@@ -297,6 +319,7 @@
       else if (place.type === "race") h += racePanel(W.races.find(function (r) { return r.id === place.race; }));
       else if (place.type === "career") h += careerPanel(place);
       else if (place.type === "craft") h += craftPanel(place);
+      else if (place.type === "home") h += homePanel(place);
       if (place.type === "chop") h += chopPanel();
       if (place.id === "boya" && S.wanted.stars > 0) { var pvs = Wd.playerVehicle(S); h += pvs ? '<div class="witem hl"><div><b>🎨 Hızlı boya · izini kaybettir</b><span class="muted small">Aracı başka renge boyarlar, polis seni tanımaz. ' + S.wanted.stars + ' yıldız</span></div><button class="btn sm" data-wact="spray"' + (state().balance < 500 * S.wanted.stars ? " disabled" : "") + '>' + fmt(500 * S.wanted.stars) + '</button></div>' : '<p class="small bad">Aranıyorsun: izini kaybettirmek için bir araçla gel.</p>'; }
       if (place.id === "tuning" || place.id === "boya") h += '<div class="row"><button class="btn" data-wact="customs">🎨 Modifiye atölyesine gir</button></div><p class="muted small">Görünüş ve performans: boya, jant, body kit, neon, cam filmi, yükseklik, motor parçaları.</p>';
@@ -390,12 +413,13 @@
 
     // ---------- Bina içleri ----------
     function enterRoom(place) {
-      var room = view.enterRoom(place); if (!room) return;
+      if (place.type === "home") place.owned = ownsHome(place.id);
+      var room = view.enterRoom(place); if (!room) return; releaseKeys();
       S.player.interior = place.id; S.player.vx = S.player.vz = 0; ui.rob = null; ui.lastRoom = place;
       msg(place.icon + " " + place.name); if (mp) mp.frame(0);
     }
     function exitRoom() {
-      var place = view.room && view.room.place; view.exitRoom(); S.player.interior = null; ui.rob = null;
+      var place = view.room && view.room.place; view.exitRoom(); releaseKeys(); S.player.interior = null; ui.rob = null;
       if (place) { var nx = Math.cos(place.out), nz = Math.sin(place.out); S.player.x = place.x + nx * 0.9; S.player.z = place.z + nz * 0.9; S.player.yaw = place.out; S.player.pitch = -0.05; }
       if (S.wanted.stars > 0) msg("🚨 Dışarıda polis seni arıyor! " + "★".repeat(S.wanted.stars));
     }
@@ -424,6 +448,10 @@
       if (pt.kind === "mirror") return outfitPanel(null);
       if (pt.kind === "bank") return bankPanel();
       if (pt.kind === "manager") return managerPanel();
+      if (pt.kind === "bed") { if (!view.room.place.owned) return msg("Bu ev senin değil — satın alınca uyuyabilirsin"); ui.panelKind = null; return setPanel('<h2>🛏️ Yatak</h2><p>' + clockText() + ' · bugün ' + E.hoursLeft(state()) + ' saat kaldı.</p><div class="row"><button class="btn" data-wact="sleep">😴 Uyu · ' + ((state().day || 1) >= E.DAYS_PER_WEEK ? "haftayı bitir" : "yeni güne başla") + '</button></div><p class="muted small">Uyuyunca gün biter, yarın bu evde uyanırsın.</p>'); }
+      if (pt.kind === "tv") return tvPanel();
+      if (pt.kind === "wardrobe") { if (!view.room.place.owned) return msg("Gardırop boş — bu ev senin değil"); return outfitPanel(null); }
+      if (pt.kind === "fridge") { if (!view.room.place.owned) return msg("Başkasının buzdolabı…"); var stf = state(); if (stf.fridgeDay === dayKey()) return msg("Bugün zaten atıştırdın"); stf.fridgeDay = dayKey(); S.player.boostT = 120; api.save(); return msg("🥪 Atıştırdın: 2 dakika hızlı koşu"); }
       if (pt.kind === "board") { ui.panelKind = null; setPanel('<h2>📋 İş panosu · ' + esc(view.room.place.employer || view.room.place.name) + '</h2>' + careerPanel(view.room.place)); return; }
       if (pt.kind === "shift") return shiftPanel();
       if (pt.kind === "till") msg("Kasiyer: Ödemeyi kabin yanında, kıyafet deneyince yapıyoruz.");
@@ -479,6 +507,14 @@
           (pl ? '<button class="btn sm ghost" data-wact="gps" data-id="' + pl.id + '">📍 GPS</button>' : '') + '</div>';
       });
       setPanel(h + '</div>');
+    }
+    function tvPanel() {
+      var st = state(), heads = ["Martı Köprüsü'nde trafik akıcı", "Körfez Kupası'nda rekor beklentisi", "Polis helikopteri gece devriyesini artırdı", "Sahil Rezidans'ta yeni daireler satışta", "Kule Halkaları'nda altın madalya için " + E.fmtTime((W.races.find(function (r) { return r.id === "kule"; }) || { medals: [0] }).medals[0]) + " gerekiyor", "Havaalanı pistinde drag yarışları sürüyor"];
+      var hl = heads[((st.day || 1) + st.week * 7) % heads.length];
+      setPanel('<h2>📺 Vault TV</h2><div class="tvnews"><b>SON DAKİKA</b><span>' + esc(hl) + '</span></div><div class="wlist">' +
+        '<div class="witem"><div><b>Senin haberin</b><span class="muted small">Bakiye ' + fmt(st.balance) + ' · itibar ' + st.reputation + ' · ' + st.cars.length + ' araba · ' + (st.fleet || []).length + ' tekne/uçak · ' + homes().length + ' ev</span></div></div>' +
+        '<div class="witem"><div><b>Suç dosyası</b><span class="muted small">' + crime().robberies + ' soygun · ' + crime().carjacks + ' araç hırsızlığı · ' + crime().busted + ' kez yakalandın</span></div></div>' +
+        '<div class="witem"><div><b>Hava durumu</b><span class="muted small">' + clockText() + ' · ' + ["güneşli", "parçalı bulutlu", "açık"][(st.day || 1) % 3] + ', deniz sakin</span></div></div></div>');
     }
     function shopPanel() {
       var st = state(), I = inv();
@@ -538,6 +574,18 @@
       var a = b.dataset.wact, st = state(), pv = Wd.playerVehicle(S);
       switch (a) {
         case "close": closePanel(); break;
+        case "home-enter": if (panelPlace) { var hp = panelPlace; closePanel(); enterRoom(hp); } break;
+        case "home-tour": if (panelPlace) { var hp2 = panelPlace; closePanel(); enterRoom(hp2); msg("👀 Ev turu · satın almak için kapıya dön"); } break;
+        case "home-buy": { var hb = panelPlace; if (!hb || st.balance < hb.price || ownsHome(hb.id)) break; st.balance -= hb.price; homes().push(hb.id); st.residence = hb.id; st.reputation += Math.round(hb.price / 100000); st.log.unshift({ week: st.week, text: "Ev satın alındı: " + hb.name + " (" + fmt(hb.price) + ")" }); toast("🏡 " + hb.name + " artık senin! İkametin burası.", "ok"); api.afterAction(); api.save(); openPlace(hb); break; }
+        case "sleep": {
+          if (S.wanted.stars > 0) { toast("Polis seni ararken uyuyamazsın", "warn"); break; }
+          if (S.mission) { toast("Önce açık görevini bitir ya da bırak.", "warn"); break; }
+          var ownS = ownVehicle(); if (ownS) commitDamage(ownS);
+          S.vehicles.filter(function (v) { return v.rental; }).forEach(function (v) { Wd.removeVehicle(S, v); });
+          if (view.room && view.room.place) st.residence = view.room.place.id;
+          roamT = 0; api.act("gun", {}); closePanel(); view.setHour(clockHour()); if (view.room) view.room.setDay(view.night || 0); msg("☀️ Günaydın! Gün " + (st.day || 1) + " · " + clockText()); api.save(); break;
+        }
+        case "homes": homesApp(); break;
         case "buy-craft": {
           var tb = Wd.Craft.TYPES[b.dataset.id]; if (!tb || st.balance < tb.value || !panelPlace) break;
           st.balance -= tb.value; var rec = { id: "F" + Date.now().toString(36) + Math.floor(Math.random() * 1e3), type: b.dataset.id, damage: 0, home: panelPlace.id, bought: { week: st.week, day: st.day || 1, price: tb.value } }; fleet().push(rec);
@@ -638,7 +686,7 @@
       if (!$("#wPanel").hidden && ui.phone) { ui.phone = false; closePanel(); return; }
       ui.phone = true;
       var apps = [["garaj", "🏠", "Garajım"], ["isler", "🧰", "İş panosu"], ["pazar", "🏷️", "Pazar"], ["etkinlik", "🏁", "Etkinlik"], ["modifiye", "⚙️", "Modifiye"], ["koleksiyon", "🏛️", "Koleksiyon"], ["profil", "👤", "Profil"], ["ayarlar", "🔧", "Ayarlar"]];
-      var mpBtn = '<button class="papp" data-wact="mp"><i>👥</i><span>Çok oyunculu</span></button><button class="papp" data-wact="bag"><i>🎒</i><span>Çanta</span></button><button class="papp" data-wact="careers"><i>💼</i><span>Kariyer</span></button><button class="papp" data-wact="fleet"><i>🛥️</i><span>Filo</span></button>';
+      var mpBtn = '<button class="papp" data-wact="mp"><i>👥</i><span>Çok oyunculu</span></button><button class="papp" data-wact="bag"><i>🎒</i><span>Çanta</span></button><button class="papp" data-wact="careers"><i>💼</i><span>Kariyer</span></button><button class="papp" data-wact="fleet"><i>🛥️</i><span>Filo</span></button><button class="papp" data-wact="homes"><i>🏠</i><span>Evler</span></button>';
       setPanel('<h2>📱 Telefon</h2><div class="phone">' + apps.map(function (a) { return '<button class="papp" data-wact="screen" data-screen="' + a[0] + '"><i>' + a[1] + '</i><span>' + a[2] + '</span></button>'; }).join("") + mpBtn + '</div>' +
         '<p class="muted small">İşyerlerine yürüyerek gir, müdürle görüşüp işe alın: 🧽 yıkama, 🔧 tamir, 🛞 lastik, 🎨 boya, 🔍 ekspertiz, ⚙️ dyno, 🏷️ galeri, 🚖 kurye, 🚛 çekici. Pembe 🏁 noktalar sokak yarışı.</p>');
     }
@@ -724,6 +772,7 @@
       roomGo: function (kind) { var r = view.room, q = r && r.points.find(function (x) { return x.kind === kind || (kind === "rob" && x.rob); }); if (!q) return false; r.player.x = q.x; r.player.z = q.z; return true; },
       rob: function (sec) { var r = view.room; if (!r) return null; view.keys.r = true; for (var i = 0; i < sec * 30; i++) roomFrame({}, 1 / 30); view.keys.r = false; roomFrame({}, 1 / 30); return { wanted: S.wanted.stars, crime: crime(), balance: state().balance }; },
       interactRoom: function () { roomInteract(); return true; },
+      interact: function () { interact(); return !$("#wPanel").hidden; }, ui: function () { return { interactN: ui.interactN || 0, panelKind: ui.panelKind, phone: ui.phone }; },
       rentCraft: function (place, id) { panelPlace = W.places.find(function (q) { return q.id === place; }); openPlace(panelPlace); var b = document.querySelector('#wPanel [data-wact="rent-craft"][data-id="' + id + '"]'); if (b) b.click(); var v = Wd.playerVehicle(S); return v ? { kind: v.p.kind, craft: v.p.craft, x: v.x, z: v.z, y: v.y } : null; },
       fleet: function () { return fleet(); },
       act: function (a, id) { var bt = document.querySelector('#wPanel [data-wact="' + a + '"]' + (id ? '[data-id="' + id + '"]' : '')); if (bt) bt.click(); return !!bt; },

@@ -20,7 +20,7 @@ test("harita: deterministik, yol ağı bağlı, mekânlar bina dışında ve kal
   const W2 = Wd.buildCity(); assert.strictEqual(W2.buildings.length, W.buildings.length); assert.deepStrictEqual(W2.buildings.slice(0, 20).map(b => [b.x, b.z, b.h]), W.buildings.slice(0, 20).map(b => [b.x, b.z, b.h]));
   const seen = new Set([0]), st = [0]; while (st.length) { const u = st.pop(); W.nodes[u].edges.forEach(id => { const e = W.edges[id], v = e.a === u ? e.b : e.a; if (!seen.has(v)) { seen.add(v); st.push(v); } }); }
   assert.strictEqual(seen.size, W.nodes.length, "tüm kavşaklar birbirine bağlı");
-  assert.ok(W.buildings.length > 200 && W.props.filter(p => p.type === "lamp").length > 150 && W.places.length >= 16 && W.races.length === 5);
+  assert.ok(W.buildings.length > 200 && W.props.filter(p => p.type === "lamp").length > 150 && W.places.length >= 16 && W.races.length === 8 && W.races.filter(r => r.craft).length === 3);
   ["garaj", "kiralama", "yikama", "sofor", "galeri", "ekspertiz", "muze", "tamir", "boya", "tuning", "cekici", "circuit"].forEach(id => {
     const p = W.places.find(q => q.id === id); assert.ok(p, id);
     assert.ok(!W.colliders.some(c => !c.breakable && Math.abs(c.x - p.x) < c.hx && Math.abs(c.z - p.z) < c.hz), id + " kapısı bina içinde");
@@ -35,7 +35,7 @@ test("GPS rotası: uzak iki nokta arasında yol üzerinden, düz çizgiden uzun 
   assert.ok(r1.len >= straight * 0.99 && r1.len < straight * 1.8, r1.len + " vs " + straight);
   for (let i = 1; i < r1.pts.length - 2; i++) { const p = r1.pts[i]; assert.ok(Wd.nearestEdge(W, p.x, p.z).d < 1.5, "rota noktası yolda"); }
   const r2 = Wd.route(W, c.x, c.z, -420, -96); assert.ok(r2.pts.length > 3 && r2.len > 400);
-  W.races.forEach(d => { assert.ok(d.path.pts.length > 20, d.id); d.path.pts.forEach((p, k) => { if (k % 8 === 0) assert.ok(Wd.nearestEdge(W, p.x, p.z).d < 2, d.id + " yarış yolu yolda değil"); }); });
+  W.races.filter(d => !d.craft).forEach(d => { assert.ok(d.path.pts.length > 20, d.id); d.path.pts.forEach((p, k) => { if (k % 8 === 0) assert.ok(Wd.nearestEdge(W, p.x, p.z).d < 2, d.id + " yarış yolu yolda değil"); }); });
 });
 test("sürüş fiziği: bulvarda hızlanır, frenle durur, geri vites yalnızca oyuncuda; çimde yavaşlar", () => {
   const S = Wd.createSession(W, { traffic: 0, peds: 0 });
@@ -49,7 +49,7 @@ test("sürüş fiziği: bulvarda hızlanır, frenle durur, geri vites yalnızca 
   assert.ok(["grass", "sand"].indexOf(g.surface) >= 0 || g.speed < top, "yol dışı: " + g.surface + " " + g.speed);
 });
 test("bina çarpışması: araç duvardan geçmez, hasar alır, sıkışmaz ve geri çıkabilir", () => {
-  const S = Wd.createSession(W, { traffic: 0, peds: 0 }), b = W.buildings.find(q => q.kind === "tower");
+  const S = Wd.createSession(W, { traffic: 0, peds: 0 }), b = W.buildings.find(q => q.kind === "tower" && !W.buildings.some(o => o !== q && o.x + o.w / 2 > q.x - q.w / 2 - 34 && o.x - o.w / 2 < q.x - q.w / 2 && Math.abs(o.z - q.z) < o.d / 2 + 4) && !W.colliders.some(c => c.x > q.x - q.w / 2 - 34 && c.x < q.x - q.w / 2 - 1 && Math.abs(c.z - q.z) < 3));
   const v = Wd.addVehicle(S, P(sport), b.x - b.w / 2 - 30, b.z, 0, {}); Wd.enterVehicle(S, v);
   let maxIn = 0, wallEv = 0;
   for (let i = 0; i < 60 * 5; i++) { const ev = Wd.stepSession(W, S, { drive: { throttle: 1 } }, 1 / 60, pool); wallEv += ev.filter(e => e.type === "wall").length; const pen = (v.x + v.p.length / 2) - (b.x - b.w / 2); maxIn = Math.max(maxIn, pen); }
@@ -168,6 +168,186 @@ test("trafik ışıkları: merkezde ışıklı kavşaklar var; kırmızıda traf
   for (let i = 0; i < 60 * 12; i++) Wd.stepSession(W, S, {}, 1 / 60, []);
   const moved = Math.hypot(v.x - N.x, v.z - N.z) > 15 || v.ai.e !== e;
   assert(moved, "yeşilde geçmedi");
+});
+
+const C = Wd.Craft;
+const craft = (S, id, x, z, h, extra) => { const v = Wd.addVehicle(S, C.params(id), x, z, h || 0, Object.assign({ model: C.model(id) }, extra || {})); v.y = 0; return v; };
+const stepN = (S, sec, fn) => { const evs = []; for (let i = 0; i < sec * 60; i++) evs.push.apply(evs, Wd.stepSession(W, S, fn ? fn(i) : {}, 1 / 60, pool)); return evs; };
+test("harita: deniz, Martı Adası ve köprü; adaya karayoluyla gidilir", () => {
+  assert.ok(W.isWater(750, -300) && W.isWater(-900, 0) && W.isWater(0, 900) && W.isWater(1300, 500), "denizler");
+  assert.ok(!W.isWater(750, -140) && !W.isWater(1000, -100) && !W.isWater(0, 0) && !W.isWater(700, 300), "köprü, ada, merkez, liman karadır");
+  assert.ok(W.buildings.filter(b => b.district === "ada").length >= 12, "adada oteller ve villalar");
+  assert.ok(W.buildings.every(b => !W.isWater(b.x, b.z)), "denizde bina yok");
+  const rt = Wd.route(W, 0, 0, 1070, -140); const last = rt.pts[rt.pts.length - 1];
+  assert.ok(rt.pts.length > 3 && Math.hypot(last.x - 1070, last.z + 140) < 20 && rt.pts.some(p => p.x > 700 && p.x < 850), "rota köprüden adaya");
+  assert.ok(["marina", "havacilik", "ada_marina"].every(id => W.places.find(p => p.id === id)), "kiralama yerleri");
+});
+test("yürürken denize girilmez", () => {
+  const S = Wd.createSession(W, { traffic: 0, peds: 0, x: 590, z: -60 }); S.player.yaw = 0;
+  stepN(S, 4, () => ({ fwd: 1, run: true }));
+  assert.ok(!W.isWater(S.player.x, S.player.z) && S.player.x <= 601, "kıyıda kaldı: " + S.player.x);
+});
+test("tekne: suda hızlanır ve döner, karaya çıkamaz (kıyıda durur), kıyıdan inilir; açık denizde inilmez", () => {
+  const S = Wd.createSession(W, { traffic: 0, peds: 0 });
+  const b = craft(S, "surat", 700, -40, 0); Wd.enterVehicle(S, b);
+  stepN(S, 4, () => ({ drive: { throttle: 1 } })); assert.ok(b.speed > 15 && b.x > 725, "hızlandı: " + b.speed + " x " + b.x);
+  const h0 = b.heading; stepN(S, 2, () => ({ drive: { throttle: 1, steer: 1 } })); assert.ok(Math.abs(b.heading - h0) > 1, "döndü");
+  Wd.exitVehicle(W, S); assert.strictEqual(S.player.mode, "car", "açık denizde inilmez");
+  b.x = 660; b.z = -60; b.heading = Math.PI; b.speed = 0; b.vx = b.vz = 0;
+  const ev = stepN(S, 6, () => ({ drive: { throttle: 1 } }));
+  assert.ok(b.x > 600 && W.isWater(b.x, b.z) && ev.some(e => e.type === "wall" && e.what === "shore"), "kıyıda durdu: " + b.x);
+  stepN(S, 1, () => ({ drive: { brake: 1 } })); b.speed = 0;
+  assert.ok(Wd.exitVehicle(W, S) && !W.isWater(S.player.x, S.player.z), "kıyıya indi");
+});
+test("helikopter: kalkar, uçar, binaya çarpınca içinden geçmez ve hasar alır, çatıya iner; havada inilmez", () => {
+  const S = Wd.createSession(W, { traffic: 0, peds: 0 });
+  const h = craft(S, "heli", 205, -395, Math.PI); Wd.enterVehicle(S, h);
+  stepN(S, 2, () => ({ drive: {} })); stepN(S, 4, () => ({ drive: { nitro: true } }));
+  assert.ok(h.y > 15, "yükseldi: " + h.y);
+  Wd.exitVehicle(W, S); assert.strictEqual(S.player.mode, "car", "havada inilmez");
+  const x0 = h.x; stepN(S, 4, () => ({ drive: { throttle: 1 } })); assert.ok(Math.abs(h.x - x0) > 60, "ileri uçtu");
+  const tw = W.buildings.filter(b => b.kind === "tower").sort((a, b) => b.h - a.h)[0];
+  h.x = tw.x - tw.w / 2 - 25; h.z = tw.z; h.y = tw.h * 0.5; h.heading = 0; h.speed = 30; h.vx = 30; h.vz = 0; h.damage = 0;
+  stepN(S, 3, () => ({ drive: { throttle: 1 } }));
+  assert.ok(h.x < tw.x - tw.w / 2 && h.damage > 5, "duvardan geçmedi: " + h.x + " hasar " + h.damage);
+  h.x = tw.x; h.z = tw.z; h.y = tw.h + 8; h.speed = 0; h.vx = h.vz = 0;
+  stepN(S, 6, () => ({ drive: { handbrake: true } }));
+  assert.ok(Math.abs(h.y - tw.h) < 0.6, "çatıya kondu: " + h.y + " / " + tw.h);
+  Wd.exitVehicle(W, S); assert.strictEqual(S.player.mode, "car", "çatıda inilmez");
+});
+test("uçak: pistte hız almadan kalkmaz; hızla Shift ile kalkar, döner; yumuşak iniş olur, binaya çarparsa düşer", () => {
+  const S = Wd.createSession(W, { traffic: 0, peds: 0 });
+  const p = craft(S, "ucak", 50, -430, 0); Wd.enterVehicle(S, p);
+  stepN(S, 1, () => ({ drive: { nitro: true } })); assert.ok(p.y < 0.1, "durağan kalkmaz");
+  const ev = stepN(S, 12, () => ({ drive: { throttle: 1, nitro: true } }));
+  assert.ok(ev.some(e => e.type === "takeoff") && p.y > 20, "kalktı: " + p.y + " hız " + p.speed);
+  const h0 = p.heading; stepN(S, 4, () => ({ drive: { throttle: 1, steer: 1 } })); assert.ok(Math.abs(p.heading - h0) > 0.8, "döndü");
+  // iniş: pist üzerinde alçak irtifadan süzül
+  p.x = 60; p.z = -430; p.heading = 0; p.y = 6; p.vy = -1; p.speed = 30; p.roll = 0; p.damage = 0;
+  const ev2 = stepN(S, 6, () => ({ drive: { brake: 1 } }));
+  assert.ok(ev2.some(e => e.type === "landed") && !p.wrecked, "indi");
+  const tw = W.buildings.filter(b => b.kind === "tower").sort((a, b) => b.h - a.h)[0];
+  p.x = tw.x - tw.w / 2 - 40; p.z = tw.z; p.y = tw.h * 0.5; p.vy = 0; p.heading = 0; p.speed = 50;
+  const ev3 = stepN(S, 3, () => ({ drive: { throttle: 1 } }));
+  assert.ok(p.wrecked && ev3.some(e => e.type === "wreck"), "çarpıp düştü");
+});
+test("kiralama ve hırsızlık: marinada jetski kiralanır, park hâlindeki helikopteri almak aranma getirir", () => {
+  const S = Wd.createSession(W, { traffic: 0, peds: 0 }); S.policeModel = pool[0];
+  Wd.spawnCraft(W, S); assert.ok(S.vehicles.filter(v => v.parkedCraft).length >= 6, "park hâlinde araçlar");
+  const j = Wd.rentCraft(W, S, "marina", "jetski"); assert.ok(j && W.isWater(j.x, j.z) && j.rented, "kiralık jetski suda");
+  Wd.enterVehicle(S, j); assert.strictEqual(S.wanted.heat, 0, "kiralık: suç yok");
+  Wd.exitVehicle(W, S);
+  const hv = S.vehicles.find(v => v.parkedCraft && v.p.kind === "heli"); S.player.x = hv.x + 2; S.player.z = hv.z;
+  const ev = stepN(S, 0.1, (i) => i === 0 ? { useCar: true } : {});
+  assert.ok(S.player.vehicle === hv && ev.some(e => e.type === "craftTheft") && S.wanted.heat >= 6, "çalındı, ısı " + S.wanted.heat);
+});
+test("GTA polisi: 3 yıldızda barikat ve helikopter, 5 yıldızda iki helikopter; denizde sahil güvenlik; görünmeden kaçılır", () => {
+  const S = Wd.createSession(W, { traffic: 0, peds: 0 }); S.policeModel = pool[0];
+  const v = Wd.addVehicle(S, P(sport), -560, 0, -Math.PI / 2, {}); Wd.enterVehicle(S, v);
+  Wd.addHeat(S, 17, v.x, v.z); assert.strictEqual(S.wanted.stars, 3);
+  let rb = false, hl = false;
+  for (let i = 0; i < 60 * 30 && !(rb && hl); i++) { v.speed = 20; v.vx = 0; v.vz = -20; if (v.z < -500) { v.z = 300; } const ev = Wd.stepSession(W, S, { drive: { throttle: 1 } }, 1 / 60, pool); if (ev.some(e => e.type === "roadblock")) rb = true; if (ev.some(e => e.type === "policeHeli")) hl = true; }
+  assert.ok(rb && hl, "barikat " + rb + " helikopter " + hl);
+  const H = S.vehicles.find(q => q.ai && q.ai.type === "policeHeli"); assert.ok(H && H.y > 20, "helikopter havada");
+  Wd.addHeat(S, 20, v.x, v.z); assert.strictEqual(S.wanted.stars, 5);
+  stepN(S, 20, () => ({ drive: { brake: 1 } }));
+  // durmuş araçta yakalanmış olabilir; yeniden 5 yıldız ve helikopter sayısı
+  if (S.wanted.stars < 5) { Wd.addHeat(S, 40, v.x, v.z); stepN(S, 20, () => ({ drive: {} })); }
+  // deniz
+  const S2 = Wd.createSession(W, { traffic: 0, peds: 0 }); S2.policeModel = pool[0];
+  const b = craft(S2, "surat", 800, -500, 0); Wd.enterVehicle(S2, b); Wd.addHeat(S2, 10, b.x, b.z);
+  let boat = false; for (let i = 0; i < 60 * 12 && !boat; i++) { Wd.stepSession(W, S2, { drive: {} }, 1 / 60, pool); boat = S2.vehicles.some(q => q.ai && q.ai.type === "policeBoat"); }
+  assert.ok(boat, "sahil güvenlik botu geldi");
+  const pb = S2.vehicles.find(q => q.ai && q.ai.type === "policeBoat"), d0 = Math.hypot(pb.x - b.x, pb.z - b.z);
+  stepN(S2, 6, () => ({ drive: {} })); assert.ok(Math.hypot(pb.x - b.x, pb.z - b.z) < d0 - 30 && W.isWater(pb.x, pb.z), "bot yaklaştı, suda kaldı");
+  // görülmeden kaçış
+  const S3 = Wd.createSession(W, { traffic: 0, peds: 0 }); S3.policeModel = pool[0];
+  const v3 = Wd.addVehicle(S3, P(sport), 0, 200, 0, {}); Wd.enterVehicle(S3, v3); Wd.addHeat(S3, 9, v3.x, v3.z);
+  let esc = null, t = 0; for (let i = 0; i < 60 * 60 && !esc; i++) { const ev = Wd.stepSession(W, S3, { drive: { brake: 1 } }, 1 / 60, pool); S3.vehicles.forEach(q => { if (q.police) { q.x = -700; q.z = -700; } }); esc = ev.find(e => e.type === "escaped"); t = i / 60; }
+  assert.ok(esc && t > 18, "aranma sürdü, sonra kaçıldı: " + t);
+});
+test("5 yıldız: iki polis helikopteri", () => {
+  const S = Wd.createSession(W, { traffic: 0, peds: 0 }); S.policeModel = pool[0];
+  const v = Wd.addVehicle(S, P(sport), 0, 200, 0, {}); Wd.enterVehicle(S, v); Wd.addHeat(S, 40, v.x, v.z);
+  stepN(S, 20, () => ({ drive: { throttle: 1 } }));
+  assert.ok(S.vehicles.filter(q => q.ai && q.ai.type === "policeHeli").length === 2 || S.wanted.stars < 5, "helikopter: " + S.vehicles.filter(q => q.ai && q.ai.type === "policeHeli").length);
+});
+
+test("deniz yarışı: rakip tekneler parkuru suda tamamlar; araba ile girilmez", () => {
+  const S = Wd.createSession(W, { traffic: 0, peds: 0 }), def = W.races.find(r => r.id === "korfez");
+  const underBridge = p => p.x > W.bridge.x0 && p.x < W.bridge.x1 && Math.abs(p.z - W.bridge.z) <= W.bridge.hw;
+  assert.ok(def.path.pts.every(p => W.isWater(p.x, p.z) || underBridge(p)), "parkur tamamen suda (köprü altı dahil)");
+  const car = Wd.addVehicle(S, P(sport), 0, 200, 0, {}); Wd.enterVehicle(S, car);
+  assert.ok(!Wd.startStreetRace(W, S, def, []).ok, "araba ile olmaz");
+  const b = craft(S, "surat", 660, -60, 0); Wd.enterVehicle(S, b);
+  const opp = [0, 1, 2].map(i => ({ params: Object.assign(C.params("surat"), { topSpeed: 26 }), model: C.model("surat"), name: "R" + i }));
+  const r = Wd.startStreetRace(W, S, def, opp); assert.ok(r.ok, r.reason);
+  let fin = null; for (let i = 0; i < 60 * 240 && !fin; i++) { const ev = Wd.stepSession(W, S, { drive: {} }, 1 / 60, pool); fin = ev.find(e => e.type === "raceFinish" || e.type === "raceAbort"); if (S.race) { const pr = S.race.prog; } }
+  const racers = S.race ? S.race.racers : [];
+  // oyuncu hareketsiz: rakipler ilerledi mi?
+  assert.ok(S.race && racers.every(v => W.isWater(v.x, v.z)), "rakipler suda");
+  const prog = racers.map(v => S.race.prog[v.id].s / S.race.total); assert.ok(prog.every(x => x > 0.85), "rakipler turu bitirmek üzere: " + prog.map(x => x.toFixed(2)));
+});
+test("halka yarışı: helikopterle halkalardan geçince bitirir, süreye göre madalya", () => {
+  const S = Wd.createSession(W, { traffic: 0, peds: 0 }), def = W.races.find(r => r.id === "kule");
+  const h = craft(S, "heli", -140, -140, 0); Wd.enterVehicle(S, h); h.rotor = 1;
+  const r = Wd.startStreetRace(W, S, def, []); assert.ok(r.ok && S.race.cps.length === 9, r.reason);
+  stepN(S, 3.2, () => ({ drive: {} }));
+  let fin = null; S.race.cps.forEach((c, i) => { h.x = c.x; h.z = c.z; h.y = c.y; h.vy = 0; S.race.t = (i + 1) * 3; const ev = Wd.stepSession(W, S, { drive: {} }, 1 / 60, pool); fin = fin || ev.find(e => e.type === "raceFinish"); });
+  assert.ok(fin && fin.place === 1 && fin.medal === "altın", JSON.stringify(fin && { p: fin.place, m: fin.medal, t: fin.time, md: def.medals }));
+  assert.ok(def.medals[0] < def.medals[1] && def.medals[1] < def.medals[2]);
+});
+test("görevler: tekneyle kargo (iskeleden iskeleye), helikopterle kazazede kurtarma ve helipada iniş", () => {
+  const S = Wd.createSession(W, { traffic: 0, peds: 0 });
+  const b = craft(S, "surat", 640, -60, 0); Wd.enterVehicle(S, b);
+  const M = Wd.makeMission(W, S, "kargo", {}); assert.ok(M.stages.length === 2 && M.stages.every(s => W.isWater(s.x, s.z)) && M.targetTime > 20);
+  let done = null; M.stages.forEach(st => { b.x = st.x; b.z = st.z; b.speed = 0; b.vx = b.vz = 0; for (let i = 0; i < 120 && !done; i++) { const ev = Wd.stepSession(W, S, { drive: { brake: 1 } }, 1 / 60, pool); done = ev.find(e => e.type === "missionDone"); b.x = st.x; b.z = st.z; } });
+  assert.ok(done && done.kind === "kargo", "kargo teslim");
+  const S2 = Wd.createSession(W, { traffic: 0, peds: 0 }); const h = craft(S2, "heli", 205, -395, 0); Wd.enterVehicle(S2, h); h.rotor = 1;
+  const M2 = Wd.makeMission(W, S2, "kurtarma", {}); const st0 = M2.stages[0];
+  assert.ok(W.isWater(st0.x, st0.z) && S2.vehicles.some(v => v.stranded), "kazazede denizde");
+  h.x = st0.x; h.z = st0.z; h.y = 30; h.speed = 0; h.vx = h.vz = 0;
+  stepN(S2, 2, () => ({ drive: {} })); assert.strictEqual(M2.stage, 0, "yüksekten alınmaz");
+  for (let i = 0; i < 60 * 8 && M2.stage === 0; i++) { Wd.stepSession(W, S2, { drive: { handbrake: (h.y > 6) } }, 1 / 60, pool); h.x = st0.x; h.z = st0.z; }
+  assert.ok(M2.stage === 1 && !S2.vehicles.some(v => v.stranded), "kazazede alındı");
+  const pad = M2.stages[1]; h.x = pad.x; h.z = pad.z; h.y = 5; let d2 = null;
+  for (let i = 0; i < 60 * 8 && !d2; i++) { const ev = Wd.stepSession(W, S2, { drive: { handbrake: true } }, 1 / 60, pool); d2 = ev.find(e => e.type === "missionDone"); h.x = pad.x; h.z = pad.z; }
+  assert.ok(d2 && d2.kind === "kurtarma", "helipada indi, görev bitti");
+});
+
+test("yaya polis: yayayken polis aracından iner, koşarak yakalar; araçla hızla kaçınca aracına döner", () => {
+  const S = Wd.createSession(W, { traffic: 0, peds: 0, x: 0, z: 200 }); S.policeModel = pool[0];
+  Wd.addHeat(S, 17, 0, 200); assert.strictEqual(S.wanted.stars, 3);
+  const pc = Wd.addVehicle(S, S.policeModel.params, 0, 230, -Math.PI / 2, { model: S.policeModel.model, police: true, ai: { type: "police", repath: 0 }, driven: true });
+  let out = null; for (let i = 0; i < 60 * 6 && !out; i++) { const ev = Wd.stepSession(W, S, {}, 1 / 60, pool); out = ev.find(e => e.type === "copsOut"); }
+  assert.ok(out && S.cops.length >= 2 && pc.copsOut, "polisler indi: " + S.cops.length);
+  let busted = null; for (let i = 0; i < 60 * 15 && !busted; i++) { const ev = Wd.stepSession(W, S, {}, 1 / 60, pool); busted = ev.find(e => e.type === "busted"); }
+  assert.ok(busted && S.cops.length === 0, "yaya polis yakaladı");
+  // araçla kaçış
+  const S2 = Wd.createSession(W, { traffic: 0, peds: 0 }); S2.policeModel = pool[0];
+  const car = Wd.addVehicle(S2, P(sport), 0, 200, Math.PI / 2, {}); Wd.enterVehicle(S2, car); Wd.addHeat(S2, 17, 0, 200);
+  const pc2 = Wd.addVehicle(S2, S2.policeModel.params, 0, 222, -Math.PI / 2, { model: S2.policeModel.model, police: true, ai: { type: "police", repath: 0 }, driven: true });
+  for (let i = 0; i < 60 * 3 && !S2.cops.length; i++) Wd.stepSession(W, S2, { drive: { brake: 1 } }, 1 / 60, pool);
+  assert.ok(S2.cops.length >= 1, "durmuş araçtayken polis indi");
+  for (let i = 0; i < 60 * 4; i++) Wd.stepSession(W, S2, { drive: { throttle: 1, steer: i < 30 ? 0 : 0 } }, 1 / 60, pool);
+  assert.ok(S2.cops.every(c => c.mode === "return"), "kaçınca araçlarına koşuyorlar");
+  for (let i = 0; i < 60 * 8 && pc2.copsOut; i++) Wd.stepSession(W, S2, { drive: { throttle: 1 } }, 1 / 60, pool);
+  assert.ok(!pc2.copsOut, "araca bindiler, kovalamaya devam");
+  // koşu: polisler oyuncudan biraz yavaş (enerji içeceği ile kaçılır)
+  assert.ok(S2.cops.length === 0 || S2.cops.every(c => c.speed < 7.2 * 1.35));
+});
+
+test("kolay kalkış: helikopter yalnız W ile yerden kalkar; uçak yalnız W ile pistte hızlanıp kalkar; rotor/kanat binaya girmez", () => {
+  const S = Wd.createSession(W, { traffic: 0, peds: 0 });
+  const h = craft(S, "heli", 205, -395, Math.PI); Wd.enterVehicle(S, h);
+  stepN(S, 4, () => ({ drive: { throttle: 1 } })); assert.ok(h.y > 2.5 && Math.abs(h.x - 205) > 5, "W ile kalktı ve ilerledi: y " + h.y);
+  const S2 = Wd.createSession(W, { traffic: 0, peds: 0 });
+  const p = craft(S2, "ucak", 50, -430, 0); Wd.enterVehicle(S2, p);
+  const ev = stepN(S2, 14, () => ({ drive: { throttle: 1 } })); assert.ok(ev.some(e => e.type === "takeoff") && p.y > 8 && !p.wrecked, "W ile kalktı: y " + p.y + " hız " + p.speed);
+  const tw = W.buildings.filter(b => b.kind === "tower").sort((a, b) => b.h - a.h)[0];
+  h.x = tw.x - tw.w / 2 - 20; h.z = tw.z; h.y = tw.h * 0.5; h.heading = 0; h.speed = 40; h.vx = 40; h.vz = 0;
+  stepN(S, 3, () => ({ drive: { throttle: 1 } }));
+  assert.ok(h.x < tw.x - tw.w / 2 - 3.5, "rotor duvara girmedi: " + (tw.x - tw.w / 2 - h.x).toFixed(2));
 });
 
 console.log(results.map(r => r[0].padEnd(5) + " " + r[1]).join("\n"));

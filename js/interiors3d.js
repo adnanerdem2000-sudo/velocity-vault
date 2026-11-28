@@ -23,6 +23,7 @@
     this.camera = new T.PerspectiveCamera(70, 16 / 9, 0.05, 120); this.scene.add(this.camera);
     this.r = rng((opts.seed || 1) * 977 + type.length);
     var S = { market: [15, 11], kafe: [13, 10], giyim: [13, 10], banka: [17, 13], isyeri: [19, 14] }[type] || [12, 10]; this.W = S[0]; this.D = S[1]; this.H = 3.4;
+    if (type === "ev") { var HT = HOME_TIERS[opts.home] || HOME_TIERS.daire; this.W = HT.W; this.D = HT.D; this.H = HT.H; }
     this.build();
     this.player = { x: 0, z: this.D / 2 - 1.4, yaw: -Math.PI / 2, pitch: -0.05, vx: 0, vz: 0 };
     this.camPos = new T.Vector3(); this.camInit = false;
@@ -136,6 +137,7 @@
       this.person({}, -1.5, 1.8, Math.PI, "idle"); this.person({}, 1.6, 2.3, -Math.PI / 2, "walk").path = [[1.6, 2.3], [-4, 2.3]];
       this.sign("BANKA", "#c9a66b");
     }
+    else if (t === "ev") this.buildHome(this.opts.home || "daire", !!this.opts.owned, this.opts.name);
     else if (t === "isyeri") this.buildWork(this.opts.career || "tamir", this.opts.employer || "ATÖLYE", this.opts.color || "#ffc43c");
     this.point("exit", 0, this.D / 2 - 0.6, 1.3, "E · Dışarı çık");
     this.colliders.push({ x: 0, z: 0, hx: 0, hz: 0 }); // (yer tutucu)
@@ -220,6 +222,143 @@
     var tx = ctex("wsg" + employer + color, 768, 128, function (ctx, w, h) { ctx.fillStyle = color; ctx.fillRect(0, 0, w, h); ctx.fillStyle = "#15171a"; ctx.font = "700 64px 'Barlow Condensed', Arial Narrow, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(employer.toLocaleUpperCase("tr"), w / 2, h / 2 + 4); });
     var sg = new T.Mesh(new T.PlaneGeometry(6, 1), new T.MeshBasicMaterial({ map: tx })); sg.position.set(-1, H - 0.7, -D / 2 + 0.06); this.scene.add(sg);
   };
+  // ---- EV: salon, yatak odası, mutfak (kademeye göre büyüklük ve dekor) ----
+  var HOME_TIERS = {
+    daire:     { W: 16, D: 12, H: 3.1, floor: ["#b98a5a", "#a87a4c"], wall: "#efe9df", accent: "#2b6cd6", sofa: "#5c6670", bed: "#c9d6e8", view: "city" },
+    rezidans:  { W: 18, D: 13, H: 3.2, floor: ["#6b4a2f", "#5e4128"], wall: "#e8e4dc", accent: "#2bb5a0", sofa: "#2a3a4a", bed: "#e9e6df", view: "sea" },
+    villa:     { W: 22, D: 16, H: 3.6, floor: ["#e9e6df", "#d8d2c8"], wall: "#f4efe6", accent: "#c9a66b", sofa: "#8c5a34", bed: "#f4f0ea", view: "garden", fireplace: true, marble: true },
+    yali:      { W: 20, D: 15, H: 3.4, floor: ["#c9a66b", "#b8945a"], wall: "#f4f0ea", accent: "#1d6fd8", sofa: "#e9e6df", bed: "#dde8f2", view: "sea", fireplace: true },
+    penthouse: { W: 24, D: 16, H: 3.9, floor: ["#2a2d33", "#33363d"], wall: "#e6e3dc", accent: "#e07b00", sofa: "#1b1d22", bed: "#2a2d33", view: "night", glass: true, marble: true }
+  };
+  function viewTex(kind) {
+    return ctex("view_" + kind, 512, 256, function (ctx, w, h) {
+      var g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#7fb6e6"); g.addColorStop(1, "#dbeaf6"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      if (kind === "sea") { ctx.fillStyle = "#2a6f9c"; ctx.fillRect(0, h * 0.62, w, h); ctx.fillStyle = "rgba(255,255,255,.35)"; for (var i = 0; i < 60; i++) ctx.fillRect(Math.random() * w, h * 0.64 + Math.random() * h * 0.34, 8 + Math.random() * 20, 1.5); ctx.fillStyle = "#c8102e"; ctx.fillRect(w * 0.7, h * 0.32, 4, h * 0.3); ctx.fillRect(w * 0.86, h * 0.32, 4, h * 0.3); ctx.strokeStyle = "#ddd"; ctx.beginPath(); ctx.moveTo(w * 0.6, h * 0.6); ctx.quadraticCurveTo(w * 0.78, h * 0.5, w, h * 0.58); ctx.stroke(); }
+      else if (kind === "garden") { ctx.fillStyle = "#4f7a3a"; ctx.fillRect(0, h * 0.6, w, h); for (var j = 0; j < 14; j++) { ctx.fillStyle = j % 2 ? "#3f6b2e" : "#5d8a44"; ctx.beginPath(); ctx.arc(Math.random() * w, h * 0.58, 20 + Math.random() * 30, 0, 7); ctx.fill(); } ctx.fillStyle = "#2a6f9c"; ctx.fillRect(w * 0.15, h * 0.72, w * 0.35, h * 0.1); }
+      else { for (var k = 0; k < 26; k++) { var bw = 14 + Math.random() * 30, bh = h * (0.2 + Math.random() * 0.5), bx = Math.random() * w; ctx.fillStyle = ["#9aa3ad", "#b8bec6", "#7d8790"][k % 3]; ctx.fillRect(bx, h - bh, bw, bh); ctx.fillStyle = "rgba(255,255,255,.5)"; for (var yy = h - bh + 6; yy < h - 4; yy += 8) for (var xx = bx + 3; xx < bx + bw - 3; xx += 6) ctx.fillRect(xx, yy, 3, 4); } }
+      if (kind === "night") { ctx.fillStyle = "rgba(10,14,30,.82)"; ctx.fillRect(0, 0, w, h); for (var n = 0; n < 40; n++) { var nbw = 14 + Math.random() * 30, nbh = h * (0.25 + Math.random() * 0.6), nbx = Math.random() * w; ctx.fillStyle = "#14182a"; ctx.fillRect(nbx, h - nbh, nbw, nbh); for (var ny = h - nbh + 5; ny < h - 3; ny += 7) for (var nx = nbx + 2; nx < nbx + nbw - 2; nx += 5) if (Math.random() < 0.45) { ctx.fillStyle = Math.random() < 0.8 ? "#ffd98a" : "#9fd0ff"; ctx.fillRect(nx, ny, 2.5, 3); } } }
+    });
+  }
+  function woodTex(key, a, b) { return ctex(key, 256, 256, function (ctx, w, h) { for (var i = 0; i < 8; i++) { ctx.fillStyle = i % 2 ? a : b; ctx.fillRect(0, i * h / 8, w, h / 8); ctx.strokeStyle = "rgba(0,0,0,.18)"; ctx.beginPath(); ctx.moveTo(0, i * h / 8); ctx.lineTo(w, i * h / 8); ctx.stroke(); ctx.beginPath(); var off = (i * 97) % w; ctx.moveTo(off, i * h / 8); ctx.lineTo(off, (i + 1) * h / 8); ctx.stroke(); for (var k = 0; k < 30; k++) { ctx.strokeStyle = "rgba(0,0,0,.05)"; ctx.beginPath(); var yy = i * h / 8 + Math.random() * h / 8; ctx.moveTo(Math.random() * w, yy); ctx.lineTo(Math.random() * w, yy + 1); ctx.stroke(); } } }); }
+  function marbleTex(key, base) { return ctex(key, 256, 256, function (ctx, w, h) { ctx.fillStyle = base; ctx.fillRect(0, 0, w, h); for (var i = 0; i < 26; i++) { ctx.strokeStyle = "rgba(120,110,100," + (0.08 + Math.random() * 0.16) + ")"; ctx.lineWidth = 1 + Math.random(); ctx.beginPath(); ctx.moveTo(Math.random() * w, 0); ctx.bezierCurveTo(Math.random() * w, h / 3, Math.random() * w, h / 2, Math.random() * w, h); ctx.stroke(); } ctx.strokeStyle = "rgba(0,0,0,.12)"; ctx.strokeRect(0, 0, w, h); }); }
+  Room.prototype.furn = function (g, x, z, ry, w, d, col) { g.position.set(x, 0, z); g.rotation.y = ry || 0; this.scene.add(g); g.traverse(function (o) { if (o.isMesh) { o.receiveShadow = true; } }); if (col) { var sw = Math.abs(Math.sin(ry || 0)) > 0.5; this.colliders.push({ x: x, z: z, hx: (sw ? d : w) / 2, hz: (sw ? w : d) / 2 }); } return g; };
+  function gb(g, w, h, d, mat, x, y, z) { var m = new T.Mesh(new T.BoxGeometry(w, h, d), mat); m.position.set(x || 0, (y || 0) + h / 2, z || 0); g.add(m); return m; }
+  Room.prototype.bed = function (x, z, ry, cover) {
+    var g = new T.Group(), wood = M("#5a3a24", 0.6), sheet = M("#f4f4f2", 0.9), cov = M(cover, 0.95);
+    gb(g, 2.0, 0.32, 2.2, wood, 0, 0.12, 0); gb(g, 1.9, 0.24, 2.05, sheet, 0, 0.44, 0.02); gb(g, 1.92, 0.08, 1.4, cov, 0, 0.66, 0.38);
+    gb(g, 2.1, 1.1, 0.12, wood, 0, 0, -1.08); [-0.48, 0.48].forEach(function (s) { var pl = gb(g, 0.72, 0.16, 0.42, sheet, s, 0.68, -0.72); pl.rotation.x = -0.25; });
+    var throwB = gb(g, 1.94, 0.04, 0.4, M(cover === "#2a2d33" ? "#e07b00" : "#c8102e", 0.9), 0, 0.72, 0.9);
+    return this.furn(g, x, z, ry, 2.1, 2.3, true);
+  };
+  Room.prototype.sofa = function (x, z, ry, color, len) {
+    var g = new T.Group(), m = M(color, 0.95), dark = M("#2a2d33"), L = len || 2.4;
+    gb(g, L, 0.42, 0.9, m, 0, 0.08, 0); gb(g, L, 0.55, 0.22, m, 0, 0.45, -0.36); [-1, 1].forEach(function (s) { gb(g, 0.2, 0.62, 0.9, m, s * (L / 2 - 0.1), 0.08, 0); });
+    for (var i = 0; i < 3; i++) { var c = gb(g, L / 3 - 0.08, 0.14, 0.66, M(color, 0.9), -L / 3 + i * L / 3, 0.5, 0.06); }
+    [-1, 1].forEach(function (s) { gb(g, 0.06, 0.08, 0.06, dark, s * (L / 2 - 0.12), 0, 0.36); gb(g, 0.06, 0.08, 0.06, dark, s * (L / 2 - 0.12), 0, -0.36); });
+    var pil = gb(g, 0.42, 0.36, 0.14, M("#f2c230", 0.9), -L / 2 + 0.45, 0.62, -0.18); pil.rotation.x = -0.25;
+    return this.furn(g, x, z, ry, L, 0.95, true);
+  };
+  Room.prototype.tvUnit = function (x, z, ry, big) {
+    var g = new T.Group(), dark = M("#1b1d22", 0.4, 0.3), wood = M("#3a2a1d", 0.6);
+    gb(g, 2.2, 0.5, 0.45, wood, 0, 0, 0); var sw = big ? 2.1 : 1.6, sh = sw * 0.56;
+    gb(g, sw + 0.06, sh + 0.06, 0.06, dark, 0, 0.62, -0.05);
+    var scr = new T.Mesh(new T.PlaneGeometry(sw, sh), new T.MeshBasicMaterial({ map: ctex("tvscr", 320, 180, function (ctx, w, h) { var gr = ctx.createLinearGradient(0, 0, w, h); gr.addColorStop(0, "#1d4ed8"); gr.addColorStop(1, "#c8102e"); ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h); ctx.fillStyle = "#fff"; ctx.font = "700 34px sans-serif"; ctx.fillText("VAULT TV", 20, 60); ctx.font = "18px sans-serif"; ctx.fillText("Canlı · Sokak yarışları özeti", 20, 92); ctx.fillStyle = "#f2c230"; ctx.fillRect(0, h - 28, w, 28); ctx.fillStyle = "#15171a"; ctx.font = "700 15px sans-serif"; ctx.fillText("SON DAKİKA · Martı Köprüsü'nde trafik akıcı", 10, h - 9); }) }));
+    scr.position.set(0, 0.65 + sh / 2, -0.015); g.add(scr); this.tvScreen = scr;
+    for (var i = 0; i < 3; i++) gb(g, 0.5, 0.04, 0.4, M("#2a2d33"), -0.6 + i * 0.6, 0.2, 0);
+    return this.furn(g, x, z, ry, 2.2, 0.5, true);
+  };
+  Room.prototype.coffeeTable = function (x, z, ry) {
+    var g = new T.Group(), top = M("#e9e6df", 0.25, 0.1), leg = M("#2a2d33", 0.4, 0.6);
+    gb(g, 1.2, 0.05, 0.7, top, 0, 0.4, 0); [[-0.5, -0.28], [0.5, -0.28], [-0.5, 0.28], [0.5, 0.28]].forEach(function (q) { gb(g, 0.05, 0.4, 0.05, leg, q[0], 0, q[1]); });
+    gb(g, 0.3, 0.04, 0.22, M("#c8102e"), -0.2, 0.45, 0.05); var mug = new T.Mesh(new T.CylinderGeometry(0.05, 0.045, 0.1, 10), M("#f4f4f2", 0.3)); mug.position.set(0.3, 0.5, -0.1); g.add(mug);
+    return this.furn(g, x, z, ry, 1.2, 0.7, true);
+  };
+  Room.prototype.rug = function (x, z, w, d, color) { var r = new T.Mesh(new T.PlaneGeometry(w, d), M(color, 1)); r.rotation.x = -Math.PI / 2; r.position.set(x, 0.012, z); this.scene.add(r); var b = new T.Mesh(new T.PlaneGeometry(w - 0.3, d - 0.3), M("#f4efe6", 1, 0, { transparent: true, opacity: 0.25 })); b.rotation.x = -Math.PI / 2; b.position.set(x, 0.014, z); this.scene.add(b); };
+  Room.prototype.plant = function (x, z, s) { s = s || 1; var g = new T.Group(); var pot = new T.Mesh(new T.CylinderGeometry(0.22 * s, 0.17 * s, 0.4 * s, 12), M("#e9e6df", 0.5)); pot.position.y = 0.2 * s; g.add(pot); for (var i = 0; i < 7; i++) { var lf = new T.Mesh(new T.SphereGeometry(0.22 * s, 8, 6), M(i % 2 ? "#2f6b3a" : "#3f8a4a", 0.9)); lf.scale.set(0.6, 1.6, 0.35); lf.position.set(Math.cos(i) * 0.12 * s, (0.65 + (i % 3) * 0.12) * s, Math.sin(i) * 0.12 * s); lf.rotation.set(Math.sin(i) * 0.5, i, Math.cos(i) * 0.5); g.add(lf); } return this.furn(g, x, z, 0, 0.45 * s, 0.45 * s, true); };
+  Room.prototype.lamp = function (x, z, h, glow) { var g = new T.Group(); gb(g, 0.28, 0.03, 0.28, M("#2a2d33"), 0, 0, 0); var st = new T.Mesh(new T.CylinderGeometry(0.02, 0.02, h, 6), M("#c9ccd1", 0.3, 0.8)); st.position.y = h / 2; g.add(st); var sh = new T.Mesh(new T.CylinderGeometry(0.16, 0.24, 0.3, 14, 1, true), new T.MeshStandardMaterial({ color: 0xfff1d8, emissive: 0xffd9a0, emissiveIntensity: 0.6, side: T.DoubleSide })); sh.position.y = h; g.add(sh); this.lampShades = (this.lampShades || []).concat([sh]); return this.furn(g, x, z, 0, 0.3, 0.3, false); };
+  Room.prototype.shelf = function (x, z, ry) { var g = new T.Group(), wood = M("#6b4a2f", 0.6); gb(g, 1.6, 2.0, 0.35, wood, 0, 0, 0); for (var l = 0; l < 4; l++) { gb(g, 1.5, 0.03, 0.3, M("#3a2a1d"), 0, 0.3 + l * 0.45, 0.02); for (var b = 0; b < 9; b++) { if ((b + l) % 5 === 4) continue; var bk = gb(g, 0.1 + (b % 3) * 0.03, 0.26 + (b % 2) * 0.06, 0.22, M(PRODUCT[(b * 3 + l) % PRODUCT.length], 0.8), -0.65 + b * 0.15, 0.33 + l * 0.45, 0.04); } } return this.furn(g, x, z, ry, 1.6, 0.4, true); };
+  Room.prototype.wardrobe = function (x, z, ry) { var g = new T.Group(), m = M("#e9e6df", 0.5), h = M("#c9ccd1", 0.3, 0.8); gb(g, 1.8, 2.2, 0.6, m, 0, 0, 0); gb(g, 0.02, 2.0, 0.02, M("#9aa3ad"), 0, 0.1, 0.31); [-0.12, 0.12].forEach(function (s) { gb(g, 0.03, 0.3, 0.04, h, s, 1.0, 0.32); }); gb(g, 0.85, 2.0, 0.01, new T.MeshStandardMaterial({ color: 0xdde6ee, metalness: 0.9, roughness: 0.1 }), 0.45, 0.1, 0.305); return this.furn(g, x, z, ry, 1.8, 0.6, true); };
+  Room.prototype.nightstand = function (x, z) { var g = new T.Group(); gb(g, 0.5, 0.5, 0.42, M("#5a3a24", 0.6), 0, 0, 0); var lb = new T.Mesh(new T.CylinderGeometry(0.06, 0.09, 0.25, 10), M("#c9a66b", 0.4, 0.5)); lb.position.y = 0.62; g.add(lb); var sh = new T.Mesh(new T.CylinderGeometry(0.12, 0.17, 0.2, 12, 1, true), new T.MeshStandardMaterial({ color: 0xfff1d8, emissive: 0xffd9a0, emissiveIntensity: 0.6, side: T.DoubleSide })); sh.position.y = 0.84; g.add(sh); this.lampShades = (this.lampShades || []).concat([sh]); return this.furn(g, x, z, 0, 0.5, 0.42, true); };
+  Room.prototype.kitchen = function (x0, z0, z1, tierAccent) { // sağ duvar boyunca tezgâh
+    var g = new T.Group(), cab = M("#f4f4f2", 0.5), top = M("#2a2d33", 0.3, 0.2), steel = M("#c9ccd1", 0.25, 0.85), len = z1 - z0;
+    gb(g, 0.65, 0.9, len, cab, 0, 0, 0); gb(g, 0.7, 0.05, len + 0.02, top, -0.02, 0.9, 0);
+    gb(g, 0.4, 0.7, len, M(tierAccent, 0.5), 0.12, 1.55, 0); // üst dolaplar
+    var sink = gb(g, 0.45, 0.04, 0.6, steel, -0.05, 0.93, -len * 0.2); var fau = gb(g, 0.04, 0.3, 0.04, steel, 0.15, 0.95, -len * 0.2);
+    var stove = gb(g, 0.55, 0.02, 0.6, M("#15171a", 0.2, 0.3), -0.04, 0.95, len * 0.2); for (var i = 0; i < 4; i++) { var bur = new T.Mesh(new T.TorusGeometry(0.08, 0.015, 6, 16), M("#5c6670")); bur.rotation.x = Math.PI / 2; bur.position.set(-0.17 + (i % 2) * 0.26, 0.97, len * 0.2 - 0.14 + Math.floor(i / 2) * 0.28); g.add(bur); }
+    var hood = gb(g, 0.55, 0.3, 0.7, steel, 0.05, 1.9, len * 0.2);
+    return this.furn(g, x0, (z0 + z1) / 2, 0, 0.7, len, true);
+  };
+  Room.prototype.fridge = function (x, z, ry) { var g = new T.Group(), m = M("#c9ccd1", 0.25, 0.7); gb(g, 0.8, 1.95, 0.7, m, 0, 0, 0); gb(g, 0.02, 1.88, 0.02, M("#2a2d33"), 0, 0.04, 0.36); gb(g, 0.04, 0.5, 0.04, M("#2a2d33"), -0.3, 1.1, 0.37); gb(g, 0.04, 0.4, 0.04, M("#2a2d33"), -0.3, 0.4, 0.37); return this.furn(g, x, z, ry, 0.8, 0.7, true); };
+  Room.prototype.dining = function (x, z, n) { var g = new T.Group(), wood = M("#8a5a34", 0.55), chairM = M("#2a2d33", 0.6); gb(g, 1.6, 0.06, 0.9, wood, 0, 0.74, 0); [[-0.7, -0.38], [0.7, -0.38], [-0.7, 0.38], [0.7, 0.38]].forEach(function (q) { gb(g, 0.06, 0.74, 0.06, wood, q[0], 0, q[1]); });
+    [[-0.45, -0.72, 0], [0.45, -0.72, 0], [-0.45, 0.72, Math.PI], [0.45, 0.72, Math.PI]].slice(0, n || 4).forEach(function (q) { var c = new T.Group(); gb(c, 0.42, 0.05, 0.42, chairM, 0, 0.45, 0); gb(c, 0.42, 0.5, 0.05, chairM, 0, 0.5, -0.19); [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]].forEach(function (l) { gb(c, 0.04, 0.45, 0.04, chairM, l[0], 0, l[1]); }); c.position.set(q[0], 0, q[1]); c.rotation.y = q[2]; g.add(c); });
+    var vase = new T.Mesh(new T.CylinderGeometry(0.07, 0.05, 0.25, 10), M("#2bb5a0", 0.3)); vase.position.set(0, 0.9, 0); g.add(vase);
+    return this.furn(g, x, z, 0, 1.6, 1.9, true); };
+  Room.prototype.picture = function (x, y, z, ry, w, h, seed) { var t = ctex("pic" + seed, 128, 96, function (ctx, cw, ch) { var cols = [["#f2c230", "#c8102e", "#1d4ed8"], ["#2bb5a0", "#f4efe6", "#e07b00"], ["#6a0dad", "#ff3d6e", "#f2c230"]][seed % 3]; ctx.fillStyle = cols[1]; ctx.fillRect(0, 0, cw, ch); for (var i = 0; i < 6; i++) { ctx.fillStyle = cols[i % 3]; ctx.beginPath(); ctx.arc(Math.random() * cw, Math.random() * ch, 10 + Math.random() * 26, 0, 7); ctx.fill(); } });
+    var fr = new T.Mesh(new T.BoxGeometry(w + 0.1, h + 0.1, 0.04), M("#2a2d33")); fr.position.set(x, y, z); fr.rotation.y = ry; this.scene.add(fr); var pic = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t })); pic.position.set(x + Math.sin(ry) * 0.025, y, z + Math.cos(ry) * 0.025); pic.rotation.y = ry; this.scene.add(pic); };
+  Room.prototype.window = function (x, y, z, ry, w, h, view) { // dış manzara + çerçeve + perde
+    var frame = M("#f4f4f2", 0.4); var win = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: viewTex(view), color: 0xffffff })); win.position.set(x, y, z); win.rotation.y = ry; this.scene.add(win); this.windowMats = (this.windowMats || []).concat([win.material]);
+    var nx = Math.sin(ry), nz = Math.cos(ry);
+    [[0, h / 2], [0, -h / 2]].forEach(function (q) { var b = new T.Mesh(new T.BoxGeometry(w + 0.12, 0.08, 0.1), frame); b.position.set(x + nx * 0.03, y + q[1], z + nz * 0.03); b.rotation.y = ry; this.scene.add(b); }, this);
+    var mid = new T.Mesh(new T.BoxGeometry(0.06, h, 0.08), frame); mid.position.set(x + nx * 0.03, y, z + nz * 0.03); mid.rotation.y = ry; this.scene.add(mid);
+    [-1, 1].forEach(function (s) { var cu = new T.Mesh(new T.BoxGeometry(0.5, h + 0.4, 0.06), M("#e8dcc4", 1)); var ox = Math.cos(ry) * s * (w / 2 + 0.2), oz = -Math.sin(ry) * s * (w / 2 + 0.2); cu.position.set(x + ox + nx * 0.1, y, z + oz + nz * 0.1); cu.rotation.y = ry; this.scene.add(cu); }, this);
+  };
+  Room.prototype.buildHome = function (tier, owned, name) {
+    var P = HOME_TIERS[tier] || HOME_TIERS.daire, W = this.W, D = this.D, H = this.H, sc = this.scene, self = this;
+    var floorT = P.marble ? marbleTex("hm_" + tier, P.floor[0]) : woodTex("hw_" + tier, P.floor[0], P.floor[1]);
+    var floor = new T.Mesh(new T.PlaneGeometry(W, D), new T.MeshStandardMaterial({ map: floorT, roughness: P.marble ? 0.38 : 0.6, metalness: 0.03 })); floorT.repeat.set(W / 3, D / 3); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+    var ceil = new T.Mesh(new T.PlaneGeometry(W, D), M("#f7f4ee", 0.9)); ceil.rotation.x = Math.PI / 2; ceil.position.y = H; sc.add(ceil);
+    var wallM = M(P.wall, 0.92), base = M("#d8d2c8", 0.6);
+    [[0, -D / 2, 0, W], [-W / 2, 0, Math.PI / 2, D], [W / 2, 0, -Math.PI / 2, D], [0, D / 2, Math.PI, W]].forEach(function (q, i) { if (i === 0 && P.glass) return; var w = new T.Mesh(new T.PlaneGeometry(q[3], H), wallM); w.position.set(q[0], H / 2, q[1]); w.rotation.y = q[2]; sc.add(w); var b = new T.Mesh(new T.BoxGeometry(q[3], 0.12, 0.03), base); b.position.set(q[0] + Math.sin(q[2]) * 0.015, 0.06, q[1] + Math.cos(q[2]) * 0.015); b.rotation.y = q[2]; sc.add(b); });
+    if (P.glass) { var big = new T.Mesh(new T.PlaneGeometry(W, H), new T.MeshBasicMaterial({ map: viewTex("night"), color: 0xffffff })); big.position.set(0, H / 2, -D / 2); sc.add(big); this.windowMats = [big.material]; for (var mx = -W / 2; mx <= W / 2; mx += 3) { var mu = new T.Mesh(new T.BoxGeometry(0.08, H, 0.1), M("#1b1d22", 0.4, 0.6)); mu.position.set(mx, H / 2, -D / 2 + 0.05); sc.add(mu); } }
+    // giriş kapısı (ön duvar)
+    var door = new T.Mesh(new T.BoxGeometry(1.1, 2.2, 0.08), M("#5a3a24", 0.5)); door.position.set(0, 1.1, D / 2 - 0.05); sc.add(door); var knob = new T.Mesh(new T.SphereGeometry(0.04, 8, 6), M("#c9a66b", 0.3, 0.8)); knob.position.set(0.4, 1.05, D / 2 - 0.12); sc.add(knob);
+    var mat = new T.Mesh(new T.PlaneGeometry(1.4, 0.8), M("#3a3d44", 0.95)); mat.rotation.x = -Math.PI / 2; mat.position.set(0, 0.013, D / 2 - 0.7); sc.add(mat);
+    // ışık
+    sc.add(new T.HemisphereLight(0xfff6ea, 0x6a5f52, 0.52)); var dl = new T.DirectionalLight(0xfff4e3, 0.3); dl.position.set(3, 8, 6); sc.add(dl);
+    this.homeLights = [[-W / 4, 0], [W / 4, -D / 4], [W / 4, D / 3]].map(function (q) { var pl = new T.PointLight(0xffe8c8, 0.55, 12); pl.position.set(q[0], H - 0.4, q[1]); sc.add(pl); var fx = new T.Mesh(new T.CylinderGeometry(0.25, 0.25, 0.04, 16), new T.MeshBasicMaterial({ color: 0xfffbf2 })); fx.position.set(q[0], H - 0.02, q[1]); sc.add(fx); return pl; });
+    this.scene.background = new T.Color(0x1a1c20);
+    // bölmeler: salon | yatak odası ; yatak odası / mutfak (kapı boşluklu)
+    var zMid = -D / 2 + D * 0.55, gap = 1.3, gx = W / 4 + 0.6, pm = M(P.wall, 0.92);
+    this.box(0.14, H, zMid + D / 2, pm, 0, 0, (-D / 2 + zMid) / 2, true);
+    var segL = gx - gap / 2, segR = W / 2 - (gx + gap / 2);
+    this.box(segL, H, 0.14, pm, segL / 2, 0, zMid, true); this.box(segR, H, 0.14, pm, gx + gap / 2 + segR / 2, 0, zMid, true);
+    this.box(gap, H - 2.3, 0.14, pm, gx, 2.3, zMid, false);
+    // SALON (x<0)
+    var sx = -W / 2;
+    this.rug(-W / 4, -D / 6, Math.min(4.2, W / 2 - 1.5), 3, P.accent);
+    this.tvUnit(sx + 0.35, -D / 6, Math.PI / 2, tier !== "daire");
+    this.sofa(sx + 3.8, -D / 6, -Math.PI / 2, P.sofa, tier === "daire" ? 2.2 : 2.8);
+    this.coffeeTable(sx + 2.25, -D / 6, Math.PI / 2);
+    this.shelf(-W / 4 - 0.6, -D / 2 + 0.25, 0);
+    this.plant(sx + 0.5, -D / 2 + 0.5, 1.2); this.plant(-0.6, -D / 2 + 0.5, 1); this.lamp(sx + 3.8, -D / 6 - 1.8, 1.5);
+    this.dining(-W / 4, D / 2 - 2.2, tier === "daire" ? 2 : 4);
+    this.window(sx + 0.02, 1.6, D / 6 + 1, Math.PI / 2, 2.4, 1.5, P.view);
+    this.picture(-W / 4 + 1.6, 1.8, -D / 2 + 0.03, 0, 1.0, 0.7, 1);
+    if (P.fireplace) { var fp = new T.Group(); gb(fp, 1.8, 1.1, 0.5, M("#e9e6df", 0.4), 0, 0, 0); gb(fp, 1.1, 0.7, 0.05, M("#15171a"), 0, 0.15, 0.24); var fire = new T.Mesh(new T.ConeGeometry(0.25, 0.5, 8), new T.MeshBasicMaterial({ color: 0xff9a30 })); fire.position.set(0, 0.42, 0.18); fp.add(fire); this.fire = fire; this.furn(fp, -W / 4 + 2.2, -D / 2 + 0.3, 0, 1.8, 0.5, true); }
+    // YATAK ODASI (x>0, z<zMid)
+    var bx = W / 4 + 0.2, bz = -D / 2 + 1.25;
+    this.rug(bx, bz + 1.6, 2.8, 2, "#c9b49a");
+    this.bed(bx, bz, 0, P.bed);
+    this.nightstand(bx - 1.4, -D / 2 + 0.3); this.nightstand(bx + 1.4, -D / 2 + 0.3);
+    this.wardrobe(W / 2 - 0.35, zMid - 1.3, -Math.PI / 2);
+    this.window(W / 2 - 0.02, 1.6, -D / 2 + 1.6, -Math.PI / 2, 1.8, 1.3, P.view);
+    this.picture(bx, 2.1, -D / 2 + 0.03, 0, 1.4, 0.6, 2);
+    this.plant(0.5, zMid - 0.5, 0.9);
+    // MUTFAK (x>0, z>zMid)
+    var kz0 = zMid + 0.5, kz1 = D / 2 - 1.3;
+    this.kitchen(W / 2 - 0.33, kz0, kz1, P.accent);
+    this.fridge(W / 2 - 0.4, D / 2 - 0.6, -Math.PI / 2);
+    this.box(1.8, 0.92, 0.7, M("#f4f4f2", 0.5), W / 2 - 2.6, 0, (kz0 + kz1) / 2, true); this.box(1.9, 0.05, 0.8, M("#2a2d33", 0.3, 0.2), W / 2 - 2.6, 0.92, (kz0 + kz1) / 2); // ada tezgâh
+    [-0.5, 0.5].forEach(function (s) { var st = new T.Mesh(new T.CylinderGeometry(0.18, 0.18, 0.05, 12), M("#2a2d33")); st.position.set(W / 2 - 3.25, 0.75, (kz0 + kz1) / 2 + s); sc.add(st); var lg = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.75, 6), M("#c9ccd1", 0.3, 0.8)); lg.position.set(W / 2 - 3.25, 0.37, (kz0 + kz1) / 2 + s); sc.add(lg); });
+    // etkileşim noktaları
+    this.point("bed", bx, bz + 1.9, 1.5, owned ? "E · Yatağa yat (uyu)" : "Yatak");
+    this.point("tv", sx + 3.2, -D / 6, 1.6, "E · TV izle");
+    this.point("wardrobe", W / 2 - 1.5, zMid - 1.3, 1.3, owned ? "E · Gardırop" : "Gardırop");
+    this.point("fridge", W / 2 - 1.6, D / 2 - 0.8, 1.2, owned ? "E · Buzdolabı" : "Buzdolabı");
+    // isim levhası (girişte)
+    var tx = ctex("hn" + name, 512, 96, function (ctx, w, h) { ctx.fillStyle = "#15171a"; ctx.fillRect(0, 0, w, h); ctx.fillStyle = P.accent; ctx.fillRect(0, h - 8, w, 8); ctx.fillStyle = "#fff"; ctx.font = "700 44px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(name || "Ev", w / 2, h / 2); });
+    var plate = new T.Mesh(new T.PlaneGeometry(2.4, 0.45), new T.MeshBasicMaterial({ map: tx })); plate.position.set(0, H - 0.5, D / 2 - 0.04); plate.rotation.y = Math.PI; sc.add(plate);
+  };
   Room.prototype.counter = function (x, z, len, alongZ) {
     var wood = M("#5c6670", 0.6), top = M("#e9e6df", 0.3);
     if (alongZ) { this.box(0.9, 1.0, len, wood, x, 0, z, true); this.box(1.05, 0.05, len + 0.1, top, x, 1.0, z); }
@@ -284,11 +423,16 @@
       cam.position.copy(this.camPos); cam.lookAt(p.x + rx * side + dx2 * 6, eye + dy2 * 6, p.z + rz * side + dz2 * 6);
     } else { this.camInit = false; cam.position.set(p.x, eye, p.z); cam.lookAt(p.x + dx2, eye + dy2, p.z + dz2); }
   };
-  Room.prototype.setDay = function (night) { if (this.windowMat) this.windowMat.color.setHex(night > 0.5 ? 0x1a2236 : 0xcfe3f2); };
+  Room.prototype.setDay = function (night) {
+    if (this.windowMat) this.windowMat.color.setHex(night > 0.5 ? 0x1a2236 : 0xcfe3f2);
+    (this.windowMats || []).forEach(function (m) { m.color.setHex(night > 0.5 ? 0x3a4466 : 0xffffff); });
+    (this.homeLights || []).forEach(function (l) { l.intensity = night > 0.5 ? 0.9 : 0.5; });
+    (this.lampShades || []).forEach(function (m) { m.material.emissiveIntensity = night > 0.5 ? 1.4 : 0.4; });
+  };
   Room.prototype.scare = function (sec) { this.scared = sec || 6; };
   Room.prototype.resize = function (aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); };
   Room.prototype.dispose = function () {
     this.scene.traverse(function (o) { if (o.geometry && !o.geometry.parameters) o.geometry.dispose(); });
   };
-  root.VVInteriors = { Room: Room, TYPES: ["market", "kafe", "giyim", "banka", "isyeri"] };
+  root.VVInteriors = { Room: Room, TYPES: ["market", "kafe", "giyim", "banka", "isyeri", "ev"], HOME_TIERS: HOME_TIERS };
 })(typeof self !== "undefined" ? self : this);

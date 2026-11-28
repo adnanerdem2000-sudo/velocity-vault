@@ -630,6 +630,29 @@ test("ekonomi simülasyonu: 40 hafta işler + yarışlarla oynayan bot iflas etm
   results.push(["INFO", "40 hafta sonu: bakiye " + E.fmt(s.balance) + ", itibar " + s.reputation + ", araç " + s.cars.length + ", unvan: " + E.careerTitle(s).title + ", iş " + s.jobStats.done + " (başarısız " + s.jobStats.failed + "), iş geliri " + E.fmt(s.jobStats.earned) + ", meslekler " + JSON.stringify(Object.fromEntries(Object.entries(s.careers).map(([k, v]) => [k, v.level])))]);
 });
 
+test("iş görüşmesi: 3 soru, doğru cevapla işe alım, aynı gün tekrar yok, mesai ve terfi", () => {
+  const s = E.newGame();
+  const iv = E.interviewStart(s, "lastik"); assert.ok(iv.ok, iv.reason); assert.strictEqual(iv.questions.length, 3);
+  iv.questions.forEach(q => assert.strictEqual(q.opts.length, 3));
+  const wrong = s.activeInterview.qs.map(q => (q.correct + 1) % 3);
+  const r0 = E.interviewFinish(s, wrong); assert.strictEqual(r0.hired, false);
+  assert.strictEqual(E.interviewStart(s, "lastik").ok, false, "aynı gün tekrar görüşme olmamalı");
+  s.day = (s.day || 1) + 1; s.hours = 10;
+  E.interviewStart(s, "lastik"); const right = s.activeInterview.qs.map(q => q.correct);
+  const r1 = E.interviewFinish(s, right); assert.ok(r1.hired); assert.strictEqual(r1.rankName, "Stajyer");
+  // tamir aracı gerektirir ama işveren alet sağlar
+  const iv2 = E.interviewStart(s, "tamir"); assert.ok(iv2.ok, iv2.reason); E.interviewFinish(s, s.activeInterview.qs.map(q => q.correct));
+  assert.ok(E.jobBoard(s).filter(j => j.career === "tamir").every(j => !j.locked), "çalışan için tamir işleri açık olmalı");
+  const before = s.balance; s.hours = 10; const sh = E.doShift(s, "lastik"); assert.ok(sh.ok, sh.reason); assert.ok(s.balance > before);
+  assert.strictEqual(E.doShift(s, "lastik").ok, false, "günde bir mesai");
+  const emp = s.employment.lastik; emp.jobs = 3; emp.qsum = 2.7; s.day++; s.hours = 10;
+  const j = E.jobBoard(s).find(x => x.career === "lastik" && !x.levelLocked); assert.ok(j);
+  const st = E.startJob(s, j.id, "standard"); assert.ok(st.ok !== false, JSON.stringify(st));
+  const fin = E.finishJob(s, { quality: 0.9 }); assert.ok(fin.promoted && fin.promoted.rankName === "Eleman", JSON.stringify(fin.promoted));
+  assert.ok(E.employmentInfo(s, "lastik").bonus === 20);
+  assert.ok(E.quitJob(s, "tamir").ok && !s.employment.tamir);
+});
+
 for (const [st, name] of results) console.log(st.padEnd(5), name);
 const fails = results.filter(r => r[0] === "FAIL").length;
 console.log(`\n${results.filter(r => r[0] === "PASS").length} geçti, ${fails} başarısız`);

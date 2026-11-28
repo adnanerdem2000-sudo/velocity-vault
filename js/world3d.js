@@ -467,7 +467,7 @@
   WorldView.prototype.buildPlaces = function () {
     var sc = this.scene, self = this; this.placeObjs = [];
     this.W.places.forEach(function (p) {
-      if (p.type === "interior") return self.buildDoor(p);
+      if (p.type === "interior" || p.type === "home") return self.buildDoor(p);
       var g = new T.Group(), col = new T.Color(p.color || "#ffc43c");
       var ring = new T.Mesh(new T.RingGeometry((p.radius || 4.5) - 0.5, p.radius || 4.5, 40), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, side: T.DoubleSide, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.2; g.add(ring);
@@ -534,6 +534,13 @@
   };
   WorldView.prototype.syncCraft = function (o, v, dt, night) {
     var u = o.userData, boat = v.p.kind === "boat";
+    // sürücü / pilot: araç kullanılıyorsa koltukta oturan karakter
+    if (u.seat && root.VVPeople) {
+      var want = !!v.driven && !v.wrecked && !(v.parkedCraft) && (v === Wd.playerVehicle(this.S) || v.ai || v.remote);
+      if (want && !u.pilot) { var look = v === Wd.playerVehicle(this.S) ? this.playerLook() : v.police ? root.VVPeople.randomLook(v.id * 7, { jacket: "#1f2a44", sleeves: true, style: "cap", capColor: "#1f2a44", bag: false }) : root.VVPeople.randomLook(v.id * 13 + 5, { bag: false }); u.pilot = new root.VVPeople.Character(look); u.pilot.root.position.set(u.seat.x, u.seat.y - 0.5, u.seat.z); u.pilot.root.rotation.y = Math.PI / 2; if (v.p.kind === "plane") u.pilot.root.scale.setScalar(0.92); if (u.pilot.shadow) u.pilot.shadow.visible = false; o.add(u.pilot.root); u.pilotPlayer = v === Wd.playerVehicle(this.S); }
+      if (u.pilot) { u.pilot.root.visible = want; if (want) u.pilot.animate(dt, 0, { sit: true }); if (u.pilotPlayer && v !== Wd.playerVehicle(this.S)) { o.remove(u.pilot.root); u.pilot = null; } }
+    }
+    if (u.radar) u.radar.rotation.y += dt * 2;
     o.position.set(v.x, (v.y || 0) + (boat ? -0.3 : 0), v.z);
     o.rotation.set(v.roll || 0, -v.heading, -(v.pitch || 0));
     var spin = (v.rotor || 0) * dt * 42;
@@ -729,11 +736,12 @@
       var tag = e.target && e.target.tagName; if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       var k = e.key.toLowerCase(), down = e.type === "keydown";
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " ", "tab"].indexOf(k) >= 0) e.preventDefault();
-      if (down && !keys[k]) self.pressed[k] = true;
-      keys[k] = down;
+      if (down && !self.keys[k]) self.pressed[k] = true; // her zaman güncel tabloya yaz (panel kapanınca tablo yenilenebilir)
+      self.keys[k] = down;
       if (down) { self.audio.init(); }
     };
     root.addEventListener("keydown", this.onKey); root.addEventListener("keyup", this.onKey);
+    this.onBlur = function () { self.keys = {}; self.pressed = {}; }; root.addEventListener("blur", this.onBlur);
     this.onMouse = function (e) { if (document.pointerLockElement === c) { self.look(e.movementX || 0, e.movementY || 0); } };
     document.addEventListener("mousemove", this.onMouse);
     this.drag = null;
@@ -760,7 +768,7 @@
     var left = k.a || k.arrowleft || t.left || st.x < -0.3, right = k.d || k.arrowright || t.right || st.x > 0.3, target = left && !right ? -1 : right && !left ? 1 : 0;
     if (Math.abs(st.x) > 0.3) target = clamp(st.x, -1, 1);
     this.steerVal += (target - this.steerVal) * Math.min(1, (target === 0 ? 8 : 5) * dt);
-    inp.drive = { throttle: k.w || k.arrowup || t.gas || st.y < -0.3 ? 1 : 0, brake: k.s || k.arrowdown || t.brake || st.y > 0.4 ? 1 : 0, steer: Math.abs(this.steerVal) < 0.02 ? 0 : this.steerVal, handbrake: !!(k[" "] || t.hb), nitro: !!((k.shift && pl.mode === "car") || t.nitro), allowReverse: true };
+    inp.drive = { throttle: k.w || k.arrowup || t.gas || st.y < -0.3 ? 1 : 0, brake: k.s || k.arrowdown || t.brake || st.y > 0.4 ? 1 : 0, steer: Math.abs(this.steerVal) < 0.02 ? 0 : this.steerVal, handbrake: !!(k[" "] || t.hb || (pl.mode === "car" && k.z)), nitro: !!(((k.shift || k.q) && pl.mode === "car") || t.nitro), allowReverse: true };
     inp.useCar = this.consume("f") || this.consume("useCar");
     inp.interact = this.consume("e") || this.consume("interact");
     var cPress = this.consume("c") || this.consume("cam2"), vPress = this.consume("v") || this.consume("camera");
@@ -825,6 +833,10 @@
     for (var vi = 0; vi < S.vehicles.length; vi++) { var o = S.vehicles[vi]; if (o === pv) continue; var dx = cp.x - o.x, dz = cp.z - o.z; if (Math.abs(dx) > 8 || Math.abs(dz) > 8) continue; var lx = dx * Math.cos(o.heading) + dz * Math.sin(o.heading), lz = -dx * Math.sin(o.heading) + dz * Math.cos(o.heading); if (Math.abs(lx) < o.p.length / 2 + 0.6 && Math.abs(lz) < o.p.widthM / 2 + 0.6) cp.y = Math.max(cp.y, 3.4); }
     cam.position.copy(this.camPos);
     if (this.shake > 0.01) { cam.position.x += (Math.random() - 0.5) * this.shake * 0.5; cam.position.y += (Math.random() - 0.5) * this.shake * 0.35; cam.position.z += (Math.random() - 0.5) * this.shake * 0.5; this.shake *= Math.pow(0.02, dt); } else this.shake = 0;
+    if (air) { // hava kamerası: bina hacmine (çatı yüksekliğine kadar) girmesin, araca doğru kısalt / yüksel
+      var inB = function (x, y, z) { var nb = W.colGrid.query(x, z, 3); for (var q = 0; q < nb.length; q++) { var c = nb[q]; if (c.kind === "building" && c.h && Math.abs(x - c.x) < c.hx + 1 && Math.abs(z - c.z) < c.hz + 1 && y < c.h + 1) return c; } return null; };
+      if (inB(cp.x, cp.y, cp.z)) { var okC = false; for (var ff = 0.85; ff > 0.1; ff -= 0.08) { var ax = pv.x + (cp.x - pv.x) * ff, ay = vy0 + 2 + (cp.y - vy0 - 2) * ff, az = pv.z + (cp.z - pv.z) * ff; if (!inB(ax, ay, az)) { cp.x = ax; cp.y = ay; cp.z = az; okC = true; break; } } if (!okC) { var bb = inB(cp.x, cp.y, cp.z); if (bb) cp.y = bb.h + 2; } }
+    }
     if (cp.y < -0.2) cp.y = -0.2;
     if (air && cam.position.y < Wd.groundAt(this.W, cam.position.x, cam.position.z) + 1.5) cam.position.y = Wd.groundAt(this.W, cam.position.x, cam.position.z) + 1.5;
     this.camLook.set(pv.x + Math.cos(h) * (air ? 12 : 5), 1.1 + vy0 + (air ? 1 : 0), pv.z + Math.sin(h) * (air ? 12 : 5)); cam.lookAt(this.camLook);
@@ -851,7 +863,7 @@
   WorldView.prototype.setOutfit = function (o) { this.opts.outfit = o; if (this.playerRig) { this.scene.remove(this.playerRig.root); this.playerRig = null; } if (this.room) this.room.setPlayerLook(this.playerLook()); };
   WorldView.prototype.enterRoom = function (place) {
     if (!root.VVInteriors) return null;
-    var room = new root.VVInteriors.Room(place.interior, { seed: place.id.length * 131 + Math.round(place.x), career: place.career, employer: place.employer, color: place.color });
+    var room = new root.VVInteriors.Room(place.interior, { seed: place.id.length * 131 + Math.round(place.x), career: place.career, employer: place.employer, color: place.color, home: place.home, owned: !!place.owned, name: place.name });
     room.resize(this.camera.aspect); room.setPlayerLook(this.playerLook()); room.setDay(this.night || 0); room.place = place;
     if (root.VVCar3D && root.VVCar3D.envFor) room.scene.environment = root.VVCar3D.envFor(this.renderer, "day");
     if (this.audio.master) this.audio.master.gain.value = 0;
@@ -925,7 +937,7 @@
   };
   WorldView.prototype.dispose = function () {
     this.running = false; this.audio.dispose();
-    root.removeEventListener("keydown", this.onKey); root.removeEventListener("keyup", this.onKey); document.removeEventListener("mousemove", this.onMouse);
+    root.removeEventListener("keydown", this.onKey); root.removeEventListener("keyup", this.onKey); if (this.onBlur) root.removeEventListener("blur", this.onBlur); document.removeEventListener("mousemove", this.onMouse);
     if (document.pointerLockElement === this.canvas && document.exitPointerLock) document.exitPointerLock();
     if (this.ro) this.ro.disconnect();
     this.renderer.dispose(); if (this.canvas.parentNode) this.canvas.parentNode.removeChild(this.canvas);
