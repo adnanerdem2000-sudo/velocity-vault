@@ -205,7 +205,7 @@
     var paveMat = new T.MeshStandardMaterial({ map: tex(128, 128, function (ctx, w, h) { ctx.fillStyle = "#8f8b83"; ctx.fillRect(0, 0, w, h); noise(ctx, w, h, 900, 0.1); ctx.strokeStyle = "rgba(0,0,0,.2)"; ctx.lineWidth = 2; ctx.strokeRect(0, 0, w, h); ctx.beginPath(); ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke(); }), roughness: 0.9 });
     var swm = sw.mesh(paveMat); swm.castShadow = false; sc.add(swm);
     var pkm = park.mesh(new T.MeshStandardMaterial({ map: grass.map.clone(), roughness: 1 })); pkm.material.map.repeat.set(1, 1); pkm.material.map.needsUpdate = true; pkm.castShadow = false; sc.add(pkm);
-    this.buildRoads(); this.buildBuildings(); this.buildProps(); this.buildStreet(); this.buildPlaces();
+    this.buildRoads(); this.buildBuildings(); this.buildProps(); this.buildStreet(); this.buildPlaces(); this.buildAds();
   };
   WorldView.prototype.buildCoast = function () {
     var W = this.W, sc = this.scene, B = W.bridge;
@@ -239,6 +239,30 @@
       var beam = new T.Mesh(new T.ConeGeometry(6, 90, 16, 1, true), new T.MeshBasicMaterial({ color: 0xfff1c0, transparent: true, opacity: 0.0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); beam.rotation.z = Math.PI / 2; beam.position.x = 45; var piv = new T.Group(); piv.position.y = 25.2; piv.add(beam); g.add(piv);
       this.lighthouse = { lamp: lamp, piv: piv, beam: beam };
     }, this);
+  };
+  // GTA tarzı şehir dokusu: çatı reklam panoları (kurgusal markalar) ve sanayi/liman duvarlarında grafiti
+  var ADS = [["VAULT COLA", "Serinlet!", "#c8102e", "#fff"], ["MARTI HAVA YOLLARI", "Adaya 15 dakika", "#1d6fd8", "#fff"], ["KARTAL SİGORTA", "Kaza mı? Biz varız.", "#f2c230", "#15171a"], ["DALGA JETSKI", "Denizin hızı", "#2bb5a0", "#fff"],
+             ["TURBO GARAJ", "Dyno • Modifiye", "#15171a", "#ff8c00"], ["PİZZA NAPOLİ", "30 dakikada kapında", "#0b5d3b", "#fff"], ["VELOCITY GALERİ", "Hayalindeki araç", "#e8903a", "#15171a"], ["GECE KULÜBÜ NEON", "Her cuma", "#6a0dad", "#ff3d6e"]];
+  function adTex(i) { var a = ADS[i % ADS.length]; return tex(512, 192, function (ctx, w, h) { ctx.fillStyle = a[2]; ctx.fillRect(0, 0, w, h); ctx.fillStyle = "rgba(255,255,255,.12)"; for (var k = 0; k < 6; k++) { ctx.beginPath(); ctx.arc(w * (0.7 + k * 0.05), h * 0.5, 120 - k * 18, 0, 7); ctx.fill(); } ctx.fillStyle = a[3]; ctx.font = "900 62px 'Barlow Condensed', Impact, Arial Narrow, sans-serif"; ctx.fillText(a[0], 24, 92); ctx.font = "700 34px 'Barlow Condensed', Arial Narrow, sans-serif"; ctx.fillText(a[1], 26, 150); ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 8; ctx.strokeRect(4, 4, w - 8, h - 8); }); }
+  function grafTex(i) { return tex(256, 128, function (ctx, w, h) { ctx.clearRect(0, 0, w, h); var cols = ["#ff3d6e", "#2bb5a0", "#f2c230", "#6a0dad", "#1d6fd8", "#e07b00"], words = ["VAULT", "KAOS", "ZOOM", "B-SIDE", "RIZA", "TURBO"]; ctx.lineJoin = "round"; ctx.font = "900 " + (54 + (i % 3) * 8) + "px Impact, 'Arial Black', sans-serif"; ctx.translate(w / 2, h / 2 + 18); ctx.rotate(-0.08 + (i % 4) * 0.05); ctx.textAlign = "center"; ctx.lineWidth = 12; ctx.strokeStyle = "#15171a"; ctx.strokeText(words[i % words.length], 0, 0); ctx.lineWidth = 5; ctx.strokeStyle = "#fff"; ctx.strokeText(words[i % words.length], 0, 0); ctx.fillStyle = cols[i % cols.length]; ctx.fillText(words[i % words.length], 0, 0); for (var d = 0; d < 6; d++) { ctx.fillStyle = cols[(i + 1) % cols.length]; ctx.fillRect(-90 + d * 34, 12, 3, 10 + (d * 7) % 20); } }); }
+  WorldView.prototype.buildAds = function () {
+    var W = this.W, sc = this.scene, post = new T.MeshStandardMaterial({ color: 0x3a3d44, roughness: 0.6, metalness: 0.5 }), n = 0, g = 0, mats = {};
+    var self = this; W.buildings.forEach(function (b, i) {
+      if (b.place || b.door || b.home) return;
+      if ((b.district === "merkez" || b.district === "sahil" || b.district === "ada") && b.h > 22 && b.h < 90 && i % 5 === 0 && n < 26) {
+        var ai = n % ADS.length; mats[ai] = mats[ai] || new T.MeshStandardMaterial({ map: adTex(ai), emissive: 0xffffff, emissiveMap: null, emissiveIntensity: 0.12, roughness: 0.6 });
+        var bw = Math.min(14, b.w * 0.8), bh = bw * 0.375, grp = new T.Group(); grp.position.set(b.x, b.h, b.z); grp.rotation.y = (i % 4) * Math.PI / 2; sc.add(grp);
+        var board = new T.Mesh(new T.PlaneGeometry(bw, bh), mats[ai]); board.position.set(0, 2.2 + bh / 2, 0); grp.add(board); var back = new T.Mesh(new T.BoxGeometry(bw + 0.3, bh + 0.3, 0.2), post); back.position.set(0, 2.2 + bh / 2, -0.15); grp.add(back);
+        [-1, 1].forEach(function (s) { var p = new T.Mesh(new T.BoxGeometry(0.25, 2.4 + bh / 2, 0.25), post); p.position.set(s * bw * 0.35, (2.4 + bh / 2) / 2, -0.3); grp.add(p); });
+        n++;
+      }
+      if ((b.district === "sanayi" || b.district === "liman") && i % 3 === 0 && g < 30) {
+        var gm = new T.Mesh(new T.PlaneGeometry(6, 3), new T.MeshBasicMaterial({ map: grafTex(g), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+        var side = g % 4, nx = [0, 0, 1, -1][side], nz = [1, -1, 0, 0][side];
+        gm.position.set(b.x + nx * (b.w / 2 + 0.05), 1.9, b.z + nz * (b.d / 2 + 0.05)); gm.rotation.y = Math.atan2(nx, nz); sc.add(gm); g++; (self.grafPos = self.grafPos || []).push({ x: gm.position.x + nx * 9, z: gm.position.z + nz * 9, yaw: Math.atan2(-nz, -nx) });
+      }
+    });
+    this.adCount = n; this.grafCount = g;
   };
   WorldView.prototype.buildRoads = function () {
     var W = this.W, sc = this.scene, byKind = {};
@@ -467,7 +491,7 @@
   WorldView.prototype.buildPlaces = function () {
     var sc = this.scene, self = this; this.placeObjs = [];
     this.W.places.forEach(function (p) {
-      if (p.type === "interior" || p.type === "home") return self.buildDoor(p);
+      if (p.type === "interior" || p.type === "home" || p.type === "hospital") return self.buildDoor(p);
       var g = new T.Group(), col = new T.Color(p.color || "#ffc43c");
       var ring = new T.Mesh(new T.RingGeometry((p.radius || 4.5) - 0.5, p.radius || 4.5, 40), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, side: T.DoubleSide, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.2; g.add(ring);
@@ -628,6 +652,16 @@
     Object.keys(this.tagObjs).forEach(function (id) { if (!seen[id]) { var o = self.tagObjs[id]; self.scene.remove(o); o.material.map.dispose(); o.material.dispose(); delete self.tagObjs[id]; } });
   };
   // Yayalar: örneklenmiş gövde/baş/bacak
+  WorldView.prototype.syncPickups = function () {
+    var S = this.S, sc = this.scene, self = this; this.pickObjs = this.pickObjs || {}; var seen = {};
+    var all = (S.pickups || []).concat(S.drops || []);
+    all.forEach(function (q) {
+      seen[q.id] = true; var o = self.pickObjs[q.id];
+      if (!o) { o = self.pickObjs[q.id] = labelSprite(q.type === "can" ? "❤" : q.type === "zirh" ? "🛡" : "₺", q.type === "can" ? "#e34f4f" : q.type === "zirh" ? "#2b6cd6" : "#2fbf71", q.type === "para" ? 0.9 : 1.3); sc.add(o); }
+      o.visible = !(q.t > 0 && q.type !== "para"); o.position.set(q.x, 1.0 + Math.sin(self.time * 3 + q.x) * 0.15, q.z);
+    });
+    Object.keys(this.pickObjs).forEach(function (id) { if (!seen[id]) { sc.remove(self.pickObjs[id]); delete self.pickObjs[id]; } });
+  };
   WorldView.prototype.syncCops = function (dt) {
     var S = this.S, sc = this.scene, self = this, seen = {}; this.copRigs = this.copRigs || {};
     if (!root.VVPeople) return;
@@ -636,7 +670,8 @@
       if (!r) { r = self.copRigs[c.id] = new root.VVPeople.Character(root.VVPeople.randomLook(c.id * 17 + 3, { top: "#9fb4d0", jacket: "#1f2a44", sleeves: true, bottom: "#1b2233", shoes: "#111", style: "cap", capColor: "#1f2a44", bag: false, skirt: false, build: 1.08 }));
         var badge = new T.Mesh(new T.BoxGeometry(0.09, 0.06, 0.02), new T.MeshStandardMaterial({ color: 0xf2c230, metalness: 0.8, roughness: 0.3 })); badge.position.set(0.08, 1.32, 0.16); r.root.add(badge); sc.add(r.root); }
       r.root.position.set(c.x, 0.02 + (Wd.surfaceAt(self.W, c.x, c.z) === "pave" ? 0.14 : 0), c.z); r.root.rotation.y = -c.h + Math.PI / 2;
-      r.animate(dt, c.spd || 0, { handsUp: false });
+      if (c.ko) r.root.rotation.y = -(c.h || 0) + Math.PI / 2;
+      r.animate(dt, c.ko ? 0 : c.spd || 0, { fallen: c.ko ? 1 : 0, hit: c.hitT > 0 ? c.hitT / 0.4 : 0 });
     });
     Object.keys(this.copRigs).forEach(function (id) { if (!seen[id]) { sc.remove(self.copRigs[id].root); delete self.copRigs[id]; } });
   };
@@ -657,7 +692,8 @@
       r.root.position.set(p.x, 0.16, p.z);
       var face = p.stumbleT > 0 ? -(p.fallDir || 0) + Math.PI / 2 : -p.h + Math.PI / 2;
       r.root.rotation.y = face;
-      r.animate(dt, p.stumbleT > 0 ? 0 : p.dodgeT > 0 ? 4.5 : sp, { fallen: p.stumbleT > 0 ? 1 : 0 });
+      if (p.mode) { r.lx = p.x; r.lz = p.z; sp = p.spd || 0; face = p.mode === "ko" ? -(p.fallDir || 0) + Math.PI / 2 : -p.h + Math.PI / 2; r.root.rotation.y = face; r.root.position.y = 0.02 + (Wd.surfaceAt(self.W, p.x, p.z) === "pave" ? 0.14 : 0); }
+      r.animate(dt, p.stumbleT > 0 || p.mode === "ko" ? 0 : p.dodgeT > 0 ? 4.5 : sp, { fallen: p.stumbleT > 0 || p.mode === "ko" ? 1 : 0, guard: p.mode === "fight", punch: p.punchT > 0 ? 1 - p.punchT / 0.35 : 0, punchKind: (p.id % 2) ? "jab" : "hook", hit: p.hitT > 0 ? p.hitT / 0.4 : 0 });
     });
     Object.keys(this.pedRigs).forEach(function (id) { if (!rigged[id]) { sc.remove(self.pedRigs[id].root); delete self.pedRigs[id]; } });
     var far = S.peds.filter(function (p) { return !rigged[p.id]; }), n = Math.min(N, far.length);
@@ -693,6 +729,8 @@
   WorldView.prototype.handleEvents = function (evs) {
     var S = this.S, pv = Wd.playerVehicle(S), self = this;
     evs.forEach(function (ev) {
+      if (ev.type === "hit") { for (var hk = 0; hk < 8; hk++) self.spawnFx(ev.x, 1.4, ev.z, { color: hk % 2 ? 0xffffff : 0xffd24a, size: 0.25, up: 2, spread: 3, life: 0.35, gravity: -6, additive: true }); self.shake = Math.max(self.shake || 0, 0.15); }
+      if (ev.type === "ko") { for (var kk = 0; kk < 6; kk++) self.spawnFx(ev.x, 1.8, ev.z, { color: 0xffe14a, size: 0.35, up: 1.2, spread: 1.2, life: 1.2, gravity: -1, additive: true }); }
       if ((ev.type === "crash" || ev.type === "wall") && ev.x !== undefined && ev.mag > 1.5) {
         var near = Math.hypot(ev.x - self.camera.position.x, ev.z - self.camera.position.z) < 120; if (!near) return;
         var car = S.vehicles.find(function (v) { return v.id === ev.car; });
@@ -747,7 +785,7 @@
     this.drag = null;
     c.addEventListener("pointerdown", function (e) {
       self.audio.init();
-      if (e.pointerType === "mouse") { if (document.pointerLockElement !== c && c.requestPointerLock) { try { c.requestPointerLock(); } catch (er) {} } return; }
+      if (e.pointerType === "mouse") { if (document.pointerLockElement !== c && c.requestPointerLock) { try { c.requestPointerLock(); } catch (er) {} } else if (e.button === 0) self.pressed.attack = true; return; }
       self.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { c.setPointerCapture(e.pointerId); } catch (_) {}
     });
     c.addEventListener("pointermove", function (e) { if (self.drag && e.pointerId === self.drag.id) { self.look((e.clientX - self.drag.x) * 1.6, (e.clientY - self.drag.y) * 1.6); self.drag.x = e.clientX; self.drag.y = e.clientY; } });
@@ -759,7 +797,7 @@
     if (pl.mode === "foot") { pl.yaw += dx * 0.0025; pl.pitch = clamp(pl.pitch - dy * 0.0022, -1.35, 1.25); }
     else { this.camYaw = clamp(this.camYaw - dx * 0.004, -Math.PI, Math.PI); this.camPitch = clamp(this.camPitch + dy * 0.003, -0.3, 0.8); this.camLookT = 2.2; }
   };
-  WorldView.prototype.setTouch = function (name, on) { this.touch[name] = on; if (on) { this.audio.init(); if (["useCar", "interact", "camera", "horn"].indexOf(name) >= 0) this.pressed[name] = true; } };
+  WorldView.prototype.setTouch = function (name, on) { this.touch[name] = on; if (on) { this.audio.init(); if (["useCar", "interact", "camera", "horn", "attack", "weapon"].indexOf(name) >= 0) this.pressed[name] = true; } };
   WorldView.prototype.setStick = function (x, y) { this.touch.stick = { x: x, y: y }; };
   WorldView.prototype.consume = function (k) { var v = !!this.pressed[k]; this.pressed[k] = false; return v; };
   WorldView.prototype.readInput = function (dt) {
@@ -771,6 +809,8 @@
     inp.drive = { throttle: k.w || k.arrowup || t.gas || st.y < -0.3 ? 1 : 0, brake: k.s || k.arrowdown || t.brake || st.y > 0.4 ? 1 : 0, steer: Math.abs(this.steerVal) < 0.02 ? 0 : this.steerVal, handbrake: !!(k[" "] || t.hb || (pl.mode === "car" && k.z)), nitro: !!(((k.shift || k.q) && pl.mode === "car") || t.nitro), allowReverse: true };
     inp.useCar = this.consume("f") || this.consume("useCar");
     inp.interact = this.consume("e") || this.consume("interact");
+    inp.attack = this.consume("attack") || this.consume("j");
+    inp.switchWeapon = pl.mode === "foot" && (this.consume("q") || this.consume("weapon"));
     var cPress = this.consume("c") || this.consume("cam2"), vPress = this.consume("v") || this.consume("camera");
     if (cPress || vPress) {
       if (pl.mode === "foot") { this.footCam = ((this.footCam || 0) + 1) % 3; this.camChanged = ["Birinci şahıs", "Üçüncü şahıs · omuz üstü", "Üçüncü şahıs · uzak"][this.footCam]; }
@@ -854,7 +894,10 @@
     r.root.visible = visible; if (!visible) return;
     if (sp > 0.4) { var want = Math.atan2(pl.vz, pl.vx), d = want - this.playerFace; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; this.playerFace += d * Math.min(1, dt * 10); }
     r.root.position.set(pl.x, 0.02 + (this.W && Wd.surfaceAt(this.W, pl.x, pl.z) === "pave" ? 0.14 : 0), pl.z); r.root.rotation.y = -this.playerFace + Math.PI / 2;
-    r.animate(dt, sp, { fallen: this.S.hitT > 0.5 ? 1 : 0 });
+    r.setWeapon(pl.weapon === "sopa" ? "sopa" : null);
+    if (pl.swingT > 0) this.lastAtkTime = this.time;
+    var fighting = this.time - (this.lastAtkTime === undefined ? -99 : this.lastAtkTime) < 2.5;
+    r.animate(dt, sp, { fallen: this.S.hitT > 0.5 || pl.hp <= 0 ? 1 : 0, guard: fighting && sp < 4, punch: pl.swingT > 0 ? 1 - pl.swingT / 0.32 : 0, punchKind: pl.swingKind, hit: pl.hurtT > 0 ? pl.hurtT / 0.35 : 0 });
   };
   WorldView.prototype.playerLook = function () {
     var col = this.opts.playerColor || "#e8903a", o = this.opts.outfit || {};
@@ -863,7 +906,7 @@
   WorldView.prototype.setOutfit = function (o) { this.opts.outfit = o; if (this.playerRig) { this.scene.remove(this.playerRig.root); this.playerRig = null; } if (this.room) this.room.setPlayerLook(this.playerLook()); };
   WorldView.prototype.enterRoom = function (place) {
     if (!root.VVInteriors) return null;
-    var room = new root.VVInteriors.Room(place.interior, { seed: place.id.length * 131 + Math.round(place.x), career: place.career, employer: place.employer, color: place.color, home: place.home, owned: !!place.owned, name: place.name });
+    var room = new root.VVInteriors.Room(place.interior, { seed: place.id.length * 131 + Math.round(place.x), career: place.career, employer: place.employer, color: place.color, home: place.home, owned: !!place.owned, name: place.name, jailed: !!place.jailed });
     room.resize(this.camera.aspect); room.setPlayerLook(this.playerLook()); room.setDay(this.night || 0); room.place = place;
     if (root.VVCar3D && root.VVCar3D.envFor) room.scene.environment = root.VVCar3D.envFor(this.renderer, "day");
     if (this.audio.master) this.audio.master.gain.value = 0;
@@ -920,9 +963,9 @@
     }
     var inp = this.readInput(dt), S = this.S, evs = [];
     var steps = Math.max(1, Math.min(4, Math.round(dt * 60))), sdt = dt / steps;
-    for (var i = 0; i < steps; i++) { var stepInp = i === 0 ? inp : Object.assign({}, inp, { useCar: false }); evs = evs.concat(Wd.stepSession(this.W, S, stepInp, sdt, this.opts.pool)); }
+    for (var i = 0; i < steps; i++) { var stepInp = i === 0 ? inp : Object.assign({}, inp, { useCar: false, attack: false }); evs = evs.concat(Wd.stepSession(this.W, S, stepInp, sdt, this.opts.pool)); }
     this.time += dt;
-    this.lastDt = dt; this.syncVehicles(dt); this.syncPeds(); this.syncCops(dt); this.updateSignals(); this.handleEvents(evs); this.updateFx(dt); this.updateCamera(dt);
+    this.lastDt = dt; this.syncVehicles(dt); this.syncPeds(); this.syncCops(dt); this.syncPickups(); this.updateSignals(); this.handleEvents(evs); this.updateFx(dt); this.updateCamera(dt);
     var pv = Wd.playerVehicle(S), fx = pv ? pv.x : S.player.x, fz = pv ? pv.z : S.player.z;
     this.sun.position.set(fx + this.sunDir.x * 200, this.sunDir.y * 200, fz + this.sunDir.z * 200); this.sun.target.position.set(fx, 0, fz); this.sun.target.updateMatrixWorld();
     this.sky.position.set(this.camera.position.x, 0, this.camera.position.z);

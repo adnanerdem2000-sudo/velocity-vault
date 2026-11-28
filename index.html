@@ -336,6 +336,15 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 5
 .fleetrow { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 14px; } .fleetcard { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--panel, rgba(255,255,255,.05)); border: 1px solid rgba(255,255,255,.08); min-width: 150px; } .fleetcard .ic { font-size: 22px; }
 .wtouch .tbtn.airbtn { width: 78px; font-size: 13px; font-weight: 700; background: rgba(29,111,216,.55); border-color: #9fd0ff; }
 .tvnews { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 8px; background: linear-gradient(90deg, #c8102e, #1d4ed8); margin: 8px 0; } .tvnews b { background: #f2c230; color: #15171a; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+.whealth { display: flex; flex-direction: column; gap: 3px; align-self: center; position: relative; min-width: 120px; padding-right: 34px; }
+.whealth i { display: block; height: 9px; border-radius: 5px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.35); overflow: hidden; }
+.whealth i b { display: block; height: 100%; transition: width .2s; } .whealth .hp b { background: linear-gradient(90deg, #e34f4f, #ff8a7a); } .whealth .ar b { background: linear-gradient(90deg, #2b6cd6, #9fd0ff); }
+.whealth .hp.low b { animation: hpblink .6s infinite alternate; } @keyframes hpblink { to { opacity: .35; } }
+.whealth span { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-size: 22px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+.whurt { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(200,0,0,0) 40%, rgba(200,0,0,.85) 100%); opacity: 0; transition: opacity .25s; z-index: 30; }
+.wbig { position: fixed; left: 0; right: 0; top: 38%; text-align: center; font: 900 clamp(48px, 11vw, 120px)/1 "Barlow Condensed", "Arial Narrow", Impact, sans-serif; letter-spacing: .06em; text-shadow: 0 0 2px #000, 4px 4px 0 #000, 0 0 30px rgba(0,0,0,.6); pointer-events: none; z-index: 40; }
+.wbig.show { animation: bigin .5s ease-out; } @keyframes bigin { from { transform: scale(1.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.wtouch .tbtn.atk { background: rgba(200,16,46,.55); font-size: 22px; }
 </style>
 
 <header class="top" lang="tr">

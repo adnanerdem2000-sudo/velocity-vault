@@ -342,6 +342,9 @@
     pickHome(function (b) { return b.kind === "villa" && b.district === "tepe"; }, function (a, b) { return (a.x + a.z) - (b.x + b.z); }, { id: "ev_villa", home: "villa", price: 1200000, name: "Tepe Villası", icon: "🏡", color: "#c9a66b", desc: "Şömineli, mermer zeminli geniş villa." });
     pickHome(function (b) { return b.district === "ada" && b.kind === "villa"; }, function (a, b) { return b.x - a.x; }, { id: "ev_yali", home: "yali", price: 2500000, name: "Martı Adası Yalısı", icon: "🏝️", color: "#1d6fd8", desc: "Adada denize sıfır yalı." });
     pickHome(function (b) { return b.kind === "tower" && b.district === "merkez"; }, function (a, b) { return b.h - a.h; }, { id: "ev_cati", home: "penthouse", price: 4500000, name: "Gökdelen Çatı Katı", icon: "🌃", color: "#e07b00", desc: "Şehrin en yüksek kulesinde cam duvarlı çatı katı." });
+    // Karakol (nezarethane) ve hastane
+    pickHome(function (b) { return b.district === "merkez" && (b.kind === "office" || b.kind === "apartment") && b.w > 16 && b.d > 16; }, function (a, b) { return hypot(a.x + 60, a.z - 60) - hypot(b.x + 60, b.z - 60); }, { id: "karakol", type: "interior", interior: "karakol", name: "Merkez Karakolu", icon: "🚓", color: "#1d3fbf", desc: "Polis karakolu ve nezarethane. Aranıyorsan teslim olabilirsin." });
+    pickHome(function (b) { return b.district === "merkez" && b.w > 16 && b.d > 16; }, function (a, b) { return hypot(a.x - 60, a.z + 140) - hypot(b.x - 60, b.z + 140); }, { id: "hastane", type: "hospital", name: "Vault Devlet Hastanesi", icon: "🏥", color: "#e34f4f", desc: "Yaralanınca burada kendine gelirsin. Tedavi: canın dolar." });
     // Hurdacı: çalıntı araç alıcısı (limanda, konteynerlerin arkasında)
     // Marina, havacılık, ada: kiralık deniz/hava araçları; park hâlindekiler çalınabilir
     W.places.push({ id: "marina", type: "craft", fleet: ["jetski", "surat", "yat"], name: "Vault Marina", icon: "⚓", color: "#1d8fd8", x: 588, z: -60, radius: 5, desc: "Jetski, sürat teknesi ve yat kirala. Denize açıl!", spawns: { boat: { x: 611, z: -60, h: 0 } } });
@@ -349,6 +352,10 @@
     W.places.push({ id: "ada_marina", type: "craft", fleet: ["jetski", "surat", "yat", "heli"], name: "Fener Koyu Marina", icon: "⚓", color: "#2bb5a0", x: 1228, z: -300, radius: 5, desc: "Adanın doğusunda marina ve helipad.", spawns: { boat: { x: 1251, z: -300, h: 0 }, heli: { x: 1185, z: -390, h: Math.PI / 2 } } });
     W.craftSpots = [{ type: "jetski", x: 607, z: -32, h: 0.3 }, { type: "surat", x: 612, z: -100, h: -0.2 }, { type: "jetski", x: 1252, z: -250, h: 0 }, { type: "yat", x: 1275, z: 40, h: 1.2 },
                     { type: "heli", x: 120, z: -395, h: 0 }, { type: "ucak", x: 75, z: -395, h: 0 }, { type: "heli", x: 1150, z: -400, h: Math.PI / 2 }];
+    // GTA tarzı can / zırh paketleri (parklar, ara sokaklar, iskele)
+    W.pickupSpots = [];
+    W.blocks.filter(function (b) { return b.district === "merkez"; }).forEach(function (b, i) { if (i % 3) return; var x = b.x0 + 3, z = b.z0 + 3; if (free(x, z, 0.5, 0.5, 1)) W.pickupSpots.push({ type: i % 2 ? "can" : "zirh", x: x, z: z }); });
+    [[620, 360, "zirh"], [-300, 300, "can"], [300, -300, "can"], [1000, -140, "can"], [-470, -500, "zirh"], [150, 420, "can"]].forEach(function (q) { if (!isWaterAt(W, q[0], q[1]) && free(q[0], q[1], 0.5, 0.5, 1)) W.pickupSpots.push({ type: q[2], x: q[0], z: q[1] }); });
     W.places.push({ id: "hurdaci", type: "chop", name: "Hurdacı Rıza", icon: "🔩", color: "#5b6670", x: 655, z: 400, radius: 7, desc: "Sorgusuz araç alır. Çalıntı aracı getir, nakit al." });
 
     // ---- Sokak yarışları ----
@@ -658,7 +665,9 @@
     var S = { W: W, t: 0, rng: rng(opts.seed || 7), vehicles: [], peds: [], nextId: 1, ctx: { t: 0, events: [] }, events: [],
       player: { mode: "foot", x: opts.x || 0, z: opts.z || 0, yaw: opts.yaw || 0, pitch: 0, vehicle: null, vx: 0, vz: 0 },
       wanted: { stars: 0, heat: 0, coolT: 0, bustT: 0, seenT: 0 }, mission: null, race: null, trafficTarget: opts.traffic === undefined ? 24 : opts.traffic, pedTarget: opts.peds === undefined ? 34 : opts.peds,
-      camT: {}, policeNext: 0, cops: [] };
+      camT: {}, policeNext: 0, cops: [], pickups: [], drops: [] };
+    S.player.hp = 100; S.player.armor = 0; S.player.weapon = "yumruk"; S.player.atkT = 0; S.player.combo = 0;
+    S.pickups = (W.pickupSpots || []).map(function (q, i) { return { id: "pk" + i, type: q.type, x: q.x, z: q.z, t: 0 }; });
     return S;
   }
   function addVehicle(S, p, x, z, heading, extra) { var v = makeVehicle(S.nextId++, p, x, z, heading, extra); S.vehicles.push(v); return v; }
@@ -697,14 +706,15 @@
   }
   function managePeds(W, S, dt) {
     var px = S.player.mode === "car" ? S.player.vehicle.x : S.player.x, pz = S.player.mode === "car" ? S.player.vehicle.z : S.player.z;
-    S.peds = S.peds.filter(function (p) { return hypot(p.x - px, p.z - pz) < 200; });
+    S.peds = S.peds.filter(function (p) { return hypot(p.x - px, p.z - pz) < 200 && !(p.mode === "flee" && p.t > 12 && hypot(p.x - px, p.z - pz) > 45) && !(p.mode === "ko" && p.t > 40); });
     var tries = 0;
     while (S.peds.length < S.pedTarget && tries++ < 10) {
       var L = W.loops[Math.floor(S.rng() * W.loops.length)], per = 2 * (L.x1 - L.x0 + L.z1 - L.z0), s = S.rng() * per, q = loopPoint(L, s);
       if (hypot(q.x - px, q.z - pz) > 170) continue;
-      S.peds.push({ id: S.nextId++, L: L, s: s, dir: S.rng() < 0.5 ? 1 : -1, speed: 1.1 + S.rng() * 0.6, x: q.x, z: q.z, h: q.h, dodgeT: 0, dx: 0, dz: 0, stumbleT: 0, look: Math.floor(S.rng() * 6), off: (S.rng() - 0.5) * 2 });
+      S.peds.push({ id: S.nextId++, L: L, s: s, dir: S.rng() < 0.5 ? 1 : -1, speed: 1.1 + S.rng() * 0.6, x: q.x, z: q.z, h: q.h, dodgeT: 0, dx: 0, dz: 0, stumbleT: 0, look: Math.floor(S.rng() * 6), off: (S.rng() - 0.5) * 2, hp: 100, brave: S.rng() < 0.35 });
     }
     S.peds.forEach(function (p) {
+      if (p.mode) { freePed(W, S, p, dt, px, pz); return; }
       if (p.stumbleT > 0) { p.stumbleT -= dt; return; }
       if (p.dodgeT > 0) { p.dodgeT -= dt; p.ox = (p.ox || 0) + p.dx * 5 * dt; p.oz = (p.oz || 0) + p.dz * 5 * dt; }
       else { p.ox = (p.ox || 0) * (1 - dt); p.oz = (p.oz || 0) * (1 - dt); p.s += p.dir * p.speed * dt; }
@@ -717,6 +727,71 @@
         else if (along > 0 && along < 12 && lat < 2.6 && p.dodgeT <= 0) { var sx = -v.vz / vv, sz = v.vx / vv, sgn = (dx * sx + dz * sz) >= 0 ? 1 : -1; p.dx = sx * sgn; p.dz = sz * sgn; p.dodgeT = 0.7; }
       }
     });
+  }
+  // ---------- Dövüş: yumruk / tekme / sopa; yayalar kaçar ya da karşılık verir ----------
+  var WEAPONS = { yumruk: { dmg: 22, range: 1.5, cd: 0.42, name: "Yumruk" }, sopa: { dmg: 48, range: 2.0, cd: 0.7, name: "Beyzbol sopası" } };
+  function hurtPlayer(S, dmg, src) {
+    var pl = S.player; if (pl.hp <= 0) return;
+    var a = Math.min(pl.armor || 0, dmg * 0.7); pl.armor = (pl.armor || 0) - a; pl.hp = Math.max(0, pl.hp - (dmg - a)); pl.hurtT = 0.35;
+    S.ctx.events.push({ t: S.t, type: "playerHurt", dmg: dmg, src: src });
+    if (pl.hp <= 0) S.ctx.events.push({ t: S.t, type: "wasted", src: src });
+  }
+  function scarePeds(S, x, z, r) { S.peds.forEach(function (q) { if (q.mode === "ko" || q.mode === "fight") return; if (hypot(q.x - x, q.z - z) < r) { q.mode = "flee"; q.t = 0; q.fx = x; q.fz = z; } }); }
+  function freePed(W, S, p, dt, px, pz) {
+    p.t = (p.t || 0) + dt; p.atkT = Math.max(0, (p.atkT || 0) - dt); p.hitT = Math.max(0, (p.hitT || 0) - dt);
+    if (p.mode === "ko") { p.spd = 0; if (p.t > 14 && p.hp > 0) { p.mode = "flee"; p.t = 0; p.hp = 40; } return; }
+    var pl = S.player, foot = pl.mode === "foot", tx = p.x, tz = p.z, sp = 0;
+    if (p.mode === "flee") { var ax = p.x - (p.fx !== undefined ? p.fx : px), az = p.z - (p.fz !== undefined ? p.fz : pz), al = hypot(ax, az) || 1; tx = p.x + ax / al * 10; tz = p.z + az / al * 10; sp = 5.2; }
+    else if (p.mode === "fight") {
+      var d = hypot(px - p.x, pz - p.z); tx = px; tz = pz; sp = d > 1.1 ? 4.6 : 0;
+      if (!foot || d > 30 || p.t > 40) { p.mode = "flee"; p.t = 0; }
+      else if (d < 1.35 && p.atkT <= 0 && p.hitT <= 0) { p.atkT = 1.15; p.punchT = 0.35; hurtPlayer(S, 7 + Math.floor(S.rng() * 5), "ped"); S.ctx.events.push({ t: S.t, type: "pedPunch", ped: p.id }); }
+    }
+    var dx = tx - p.x, dz = tz - p.z, dl = hypot(dx, dz) || 1, k = 1 - Math.pow(0.003, dt);
+    if (p.hitT > 0) sp = 0;
+    p.vx = lerp(p.vx || 0, dx / dl * sp, k); p.vz = lerp(p.vz || 0, dz / dl * sp, k);
+    var ox = p.x, oz = p.z; p.x += p.vx * dt + (p.kx || 0) * dt; p.z += p.vz * dt + (p.kz || 0) * dt; p.kx = (p.kx || 0) * Math.pow(0.02, dt); p.kz = (p.kz || 0) * Math.pow(0.02, dt);
+    footCollide(W, p, 0.32); if (isWaterAt(W, p.x, p.z)) { p.x = ox; p.z = oz; }
+    p.spd = hypot(p.vx, p.vz); if (p.mode === "fight") p.h = Math.atan2(pz - p.z, px - p.x); else if (p.spd > 0.3) p.h = Math.atan2(p.vz, p.vx);
+    if (p.punchT > 0) p.punchT -= dt;
+  }
+  function playerAttack(W, S) {
+    var pl = S.player, wp = WEAPONS[pl.weapon] || WEAPONS.yumruk; if (pl.mode !== "foot" || pl.atkT > 0 || pl.hp <= 0 || pl.interior) return null;
+    pl.atkT = wp.cd; pl.combo = ((pl.combo || 0) + 1) % 3; pl.swingT = 0.32; pl.swingKind = pl.weapon === "sopa" ? "bat" : pl.combo === 2 ? "kick" : pl.combo === 1 ? "hook" : "jab";
+    var fx = Math.cos(pl.yaw), fz = Math.sin(pl.yaw), best = null, bd = wp.range + 0.6;
+    function consider(o, kind) { var dx = o.x - pl.x, dz = o.z - pl.z, d = hypot(dx, dz); if (d > wp.range + 0.4 || d < 1e-3) return; var dot = (dx * fx + dz * fz) / d; if (dot < 0.45) return; var sc = d - dot * 0.5; if (sc < bd) { bd = sc; best = { o: o, kind: kind }; } }
+    S.peds.forEach(function (p) { if (p.mode !== "ko") consider(p, "ped"); }); (S.cops || []).forEach(function (c) { if (!c.ko) consider(c, "cop"); });
+    S.ctx.events.push({ t: S.t, type: "swing", kind: pl.swingKind, hit: !!best });
+    if (!best) return null;
+    var o = best.o, dmg = wp.dmg * (pl.swingKind === "kick" ? 1.4 : 1), dx = o.x - pl.x, dz = o.z - pl.z, dl = hypot(dx, dz) || 1;
+    o.kx = dx / dl * (pl.weapon === "sopa" ? 6 : 4); o.kz = dz / dl * (pl.weapon === "sopa" ? 6 : 4); o.hitT = 0.4;
+    if (best.kind === "ped") {
+      if (!o.mode) { o.mode = o.brave ? "fight" : "flee"; o.t = 0; o.vx = o.vz = 0; }
+      else if (o.mode === "flee" && o.brave) { o.mode = "fight"; o.t = 0; }
+      o.hp -= dmg; addHeat(S, 1.2, pl.x, pl.z);
+      if (o.hp <= 0) {
+        o.mode = "ko"; o.t = 0; o.fallDir = Math.atan2(dz, dx); addHeat(S, 2.5, pl.x, pl.z);
+        var cash = 10 + Math.floor(S.rng() * 70); S.drops.push({ id: "d" + S.nextId++, type: "para", amount: cash, x: o.x + fx * 0.6, z: o.z + fz * 0.6, t: 0 });
+        S.ctx.events.push({ t: S.t, type: "ko", ped: o.id, x: o.x, z: o.z });
+      }
+      scarePeds(S, o.x, o.z, 14);
+    } else { // polise saldırı
+      o.hp = (o.hp === undefined ? 150 : o.hp) - dmg; addHeat(S, 6, pl.x, pl.z);
+      if (o.hp <= 0) { o.ko = true; o.koT = 0; addHeat(S, 10, pl.x, pl.z); S.ctx.events.push({ t: S.t, type: "copKo", x: o.x, z: o.z }); }
+    }
+    S.ctx.events.push({ t: S.t, type: "hit", target: best.kind, id: o.id, dmg: Math.round(dmg), x: o.x, z: o.z });
+    return best;
+  }
+  function updatePickups(W, S, dt) {
+    var pl = S.player, pv = playerVehicle(S), x = pv ? pv.x : pl.x, z = pv ? pv.z : pl.z;
+    S.pickups.forEach(function (q) {
+      if (q.t > 0) { q.t -= dt; return; }
+      if (hypot(q.x - x, q.z - z) < (pv ? 2.6 : 1.3)) {
+        if (q.type === "can" && pl.hp < 100) { pl.hp = Math.min(100, pl.hp + 50); q.t = 60; S.ctx.events.push({ t: S.t, type: "pickup", kind: "can" }); }
+        else if (q.type === "zirh" && (pl.armor || 0) < 100) { pl.armor = 100; q.t = 90; S.ctx.events.push({ t: S.t, type: "pickup", kind: "zirh" }); }
+      }
+    });
+    S.drops = S.drops.filter(function (q) { q.t += dt; if (q.t > 45) return false; if (hypot(q.x - x, q.z - z) < (pv ? 2.6 : 1.3)) { S.ctx.events.push({ t: S.t, type: "pickup", kind: "para", amount: q.amount }); return false; } return true; });
   }
   // Oyuncu yürürken: daire (0,35 m) — binalar, araçlar
   function moveFoot(W, S, input, dt) {
@@ -738,7 +813,7 @@
         var px2 = hl - Math.abs(lx), pz2 = hw - Math.abs(lz);
         if (px2 < pz2) lx = Math.sign(lx || 1) * hl; else lz = Math.sign(lz || 1) * hw;
         pl.x = v.x + lx * ch - lz * sh; pl.z = v.z + lx * sh + lz * ch;
-        if (Math.abs(v.speed) > 4 && !S.hitT) { S.hitT = 1; S.ctx.events.push({ t: S.t, type: "playerHit", car: v.id }); }
+        if (Math.abs(v.speed) > 4 && !S.hitT) { S.hitT = 1; S.ctx.events.push({ t: S.t, type: "playerHit", car: v.id }); hurtPlayer(S, Math.min(70, Math.abs(v.speed) * 3.2), "car"); }
       }
     });
     (S.cops || []).forEach(function (c) { var dx = pl.x - c.x, dz = pl.z - c.z, d = hypot(dx, dz); if (d < 0.6 && d > 1e-4) { pl.x = c.x + dx / d * 0.6; pl.z = c.z + dz / d * 0.6; } });
@@ -846,6 +921,8 @@
     var keep = [];
     S.cops.forEach(function (c) {
       var car = S.vehicles.find(function (v) { return v.id === c.car; }); c.t += dt;
+      if (c.ko) { c.koT += dt; c.spd = 0; if (c.koT < 20 || hypot(P.x - c.x, P.z - c.z) < 60) keep.push(c); return; }
+      if (c.hitT > 0) { c.hitT -= dt; c.x += (c.kx || 0) * dt; c.z += (c.kz || 0) * dt; c.kx *= Math.pow(0.02, dt); c.kz *= Math.pow(0.02, dt); footCollide(W, c, 0.35); keep.push(c); return; }
       var dP = hypot(P.x - c.x, P.z - c.z);
       if (wd.stars === 0) c.mode = "return";
       else if (pv && P.medium === "land" && Math.abs(pv.speed) > 5 && dP > 6) c.mode = "return";
@@ -868,10 +945,10 @@
       keep.push(c);
     });
     // araçlarına dönen ekipler: araç kovalamaya devam
-    S.vehicles.forEach(function (v) { if (v.copsOut && !keep.some(function (c) { return c.car === v.id; })) v.copsOut = false; });
+    S.vehicles.forEach(function (v) { if (v.copsOut && !keep.some(function (c) { return c.car === v.id && !c.ko; })) v.copsOut = false; });
     S.cops = keep;
     // yakalama: yaya polis dibinde
-    var grab = S.cops.some(function (c) { return c.mode === "chase" && hypot(P.x - c.x, P.z - c.z) < (pv ? pv.p.widthM / 2 + 1.6 : 1.25); });
+    var grab = S.cops.some(function (c) { return !c.ko && c.mode === "chase" && hypot(P.x - c.x, P.z - c.z) < (pv ? pv.p.widthM / 2 + 1.6 : 1.25); });
     S.grabbed = grab && wd.stars > 0;
     return grab;
   }
@@ -1132,6 +1209,8 @@
     S.t += dt; S.ctx.t = S.t; S.ctx.events = [];
     var pl = S.player, pv = playerVehicle(S);
     if (pl.mode === "foot" && !pl.interior) moveFoot(W, S, input, dt);
+    if (pl.atkT > 0) pl.atkT -= dt; if (pl.swingT > 0) pl.swingT -= dt; if (pl.hurtT > 0) pl.hurtT -= dt;
+    if (input.attack && !pl.interior && pl.hp > 0) playerAttack(W, S);
     if (input.useCar && !pl.interior && !(pv && pv.wrecked && (pv.y || 0) > groundAt(W, pv.x, pv.z) + 1)) { if (pv) exitVehicle(W, S); else { var v0 = nearestEnterable(S, pl.x, pl.z, 3.5); if (v0) enterVehicle(S, v0); else { var tv = nearestCarjack(S, pl.x, pl.z); if (tv) carjack(W, S, tv); } } }
     pv = playerVehicle(S);
     var frozen = S.race && S.race.countdown > 0;
@@ -1162,6 +1241,7 @@
     manageTraffic(W, S, pool);
     managePeds(W, S, dt);
     updateWanted(W, S, dt);
+    if (!pl.interior) updatePickups(W, S, dt);
     updateRace(W, S, dt);
     updateMission(W, S, dt);
     for (var e = 0; e < S.ctx.events.length; e++) S.events.push(S.ctx.events[e]);
@@ -1185,7 +1265,7 @@
     return { money: money, rep: rep, newBest: newBest, best: rec.best, loss: loss };
   }
 
-  return { HALF: HALF, RING: RING, SEA_X: SEA_X, LAND: LAND, ISLAND: ISLAND, BRIDGE: BRIDGE, Craft: C, isWaterAt: isWaterAt, groundAt: groundAt, spawnCraft: spawnCraft, rentCraft: rentCraft, playerInfo: playerInfo, policeUnits: policeUnits, waterPointNear: waterPointNear, SURF: SURF, SPEED: SPEED, rng: rng, buildCity: buildCity, nearestEdge: nearestEdge, surfaceAt: surfaceAt, areaAt: areaAt, route: route, resample: resample,
+  return { WEAPONS: WEAPONS, hurtPlayer: hurtPlayer, playerAttack: playerAttack, scarePeds: scarePeds, HALF: HALF, RING: RING, SEA_X: SEA_X, LAND: LAND, ISLAND: ISLAND, BRIDGE: BRIDGE, Craft: C, isWaterAt: isWaterAt, groundAt: groundAt, spawnCraft: spawnCraft, rentCraft: rentCraft, playerInfo: playerInfo, policeUnits: policeUnits, waterPointNear: waterPointNear, SURF: SURF, SPEED: SPEED, rng: rng, buildCity: buildCity, nearestEdge: nearestEdge, surfaceAt: surfaceAt, areaAt: areaAt, route: route, resample: resample,
            makeVehicle: makeVehicle, stepVehicle: stepVehicle, collideVehicles: collideVehicles, createSession: createSession, addVehicle: addVehicle, removeVehicle: removeVehicle, playerVehicle: playerVehicle,
            stepSession: stepSession, nearestEnterable: nearestEnterable, nearestPlace: nearestPlace, enterVehicle: enterVehicle, exitVehicle: exitVehicle, addHeat: addHeat,
            startStreetRace: startStreetRace, racePosition: racePosition, cleanupRace: cleanupRace, makeMission: makeMission, abortMission: abortMission, streetRaceReward: streetRaceReward, applyStreetRace: applyStreetRace,

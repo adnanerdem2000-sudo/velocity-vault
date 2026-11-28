@@ -350,6 +350,27 @@ test("kolay kalkış: helikopter yalnız W ile yerden kalkar; uçak yalnız W il
   assert.ok(h.x < tw.x - tw.w / 2 - 3.5, "rotor duvara girmedi: " + (tw.x - tw.w / 2 - h.x).toFixed(2));
 });
 
+test("dövüş: yumrukla yaya yere serilir, para düşürür, çevredekiler kaçar; cesur yaya karşılık verir; paketler can/zırh verir", () => {
+  const S = Wd.createSession(W, { traffic: 0, peds: 20, x: -140 + 2, z: -140 + 2 }); stepN(S, 0.5, () => ({}));
+  const pl = S.player; assert.strictEqual(pl.hp, 100);
+  const p = S.peds[0]; p.brave = false; pl.x = p.x - 1.0; pl.z = p.z; pl.yaw = 0; p.L = p.L; // önünde
+  let ko = null; for (let i = 0; i < 60 * 6 && !ko; i++) { if (!p.mode || p.mode !== "ko") { pl.x = p.x - 1.0; pl.z = p.z; pl.yaw = 0; } const ev = Wd.stepSession(W, S, { attack: true }, 1 / 60, pool); ko = ev.find(e => e.type === "ko"); }
+  assert.ok(ko && p.mode === "ko" && S.drops.length === 1, "yaya yere serildi, para düştü");
+  assert.ok(S.wanted.heat > 2, "saldırı ısısı: " + S.wanted.heat);
+  const d = S.drops[0]; pl.x = d.x; pl.z = d.z; const ev2 = stepN(S, 0.1, () => ({})); assert.ok(ev2.some(e => e.type === "pickup" && e.kind === "para") && S.drops.length === 0, "para toplandı");
+  // cesur yaya
+  const S2 = Wd.createSession(W, { traffic: 0, peds: 20, x: -138, z: -138 }); stepN(S2, 0.5, () => ({}));
+  const q = S2.peds[0]; q.brave = true; const P2 = S2.player; P2.x = q.x - 1; P2.z = q.z; P2.yaw = 0;
+  Wd.stepSession(W, S2, { attack: true }, 1 / 60, pool); assert.strictEqual(q.mode, "fight", "karşılık veriyor");
+  stepN(S2, 4, () => ({})); assert.ok(P2.hp < 100, "oyuncu dayak yedi: " + P2.hp);
+  // paket
+  const pk = S2.pickups.find(x => x.type === "can"); P2.x = pk.x; P2.z = pk.z; P2.hp = 30; q.mode = "flee"; stepN(S2, 0.1, () => ({})); assert.ok(P2.hp >= 80, "can paketi: " + P2.hp);
+  // araç çarpması hasar verir, can biterse "wasted"
+  const S3 = Wd.createSession(W, { traffic: 0, peds: 0 }); S3.player.hp = 10;
+  const car = Wd.addVehicle(S3, P(sport), S3.player.x - 6, S3.player.z, 0, { ai: { type: "despawn" }, driven: true }); car.speed = 20; car.vx = 20;
+  const ev3 = stepN(S3, 1, () => ({})); assert.ok(ev3.some(e => e.type === "wasted") && S3.player.hp === 0, "araç çarptı, öldün");
+});
+
 console.log(results.map(r => r[0].padEnd(5) + " " + r[1]).join("\n"));
 const fails = results.filter(r => r[0] === "FAIL").length;
 console.log("\n" + (results.length - fails) + " geçti, " + fails + " başarısız");

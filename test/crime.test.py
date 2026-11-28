@@ -36,7 +36,7 @@ with sync_playwright() as p:
         if SHOTS: pg.screenshot(path=OUT + f"in_{label}_market.png")
         # alışveriş
         pg.evaluate(f"{D}.roomGo('shop')"); pg.wait_for_timeout(300); pg.evaluate(f"{D}.interactRoom()"); pg.wait_for_timeout(400)
-        check(f"[{label}] kasada alışveriş paneli", pg.locator("#wPanel [data-wact=buy]").count() == 3)
+        check(f"[{label}] kasada alışveriş paneli", pg.locator("#wPanel [data-wact=buy]").count() == 6)
         bal0 = pg.evaluate("window.VV_DEBUG.state().balance")
         pg.click("#wPanel [data-wact=buy][data-id=kit]"); pg.wait_for_timeout(200); pg.click("#wPanel [data-wact=buy][data-id=enerji]"); pg.wait_for_timeout(200)
         iv = pg.evaluate(f"{D}.inv()")

@@ -22,10 +22,11 @@
     this.type = type; this.opts = opts; this.scene = new T.Scene(); this.colliders = []; this.points = []; this.npcs = []; this.time = 0;
     this.camera = new T.PerspectiveCamera(70, 16 / 9, 0.05, 120); this.scene.add(this.camera);
     this.r = rng((opts.seed || 1) * 977 + type.length);
-    var S = { market: [15, 11], kafe: [13, 10], giyim: [13, 10], banka: [17, 13], isyeri: [19, 14] }[type] || [12, 10]; this.W = S[0]; this.D = S[1]; this.H = 3.4;
+    var S = { market: [15, 11], kafe: [13, 10], giyim: [13, 10], banka: [17, 13], isyeri: [19, 14], karakol: [20, 15] }[type] || [12, 10]; this.W = S[0]; this.D = S[1]; this.H = 3.4;
     if (type === "ev") { var HT = HOME_TIERS[opts.home] || HOME_TIERS.daire; this.W = HT.W; this.D = HT.D; this.H = HT.H; }
     this.build();
     this.player = { x: 0, z: this.D / 2 - 1.4, yaw: -Math.PI / 2, pitch: -0.05, vx: 0, vz: 0 };
+    if (type === "karakol" && opts.jailed) { this.player.x = -this.W / 2 + 3.2; this.player.z = -this.D / 2 + 2.6; this.player.yaw = Math.PI / 2; }
     this.camPos = new T.Vector3(); this.camInit = false;
   }
   Room.prototype.box = function (w, h, d, mat, x, y, z, col, ry) {
@@ -137,6 +138,7 @@
       this.person({}, -1.5, 1.8, Math.PI, "idle"); this.person({}, 1.6, 2.3, -Math.PI / 2, "walk").path = [[1.6, 2.3], [-4, 2.3]];
       this.sign("BANKA", "#c9a66b");
     }
+    else if (t === "karakol") this.buildStation(!!this.opts.jailed);
     else if (t === "ev") this.buildHome(this.opts.home || "daire", !!this.opts.owned, this.opts.name);
     else if (t === "isyeri") this.buildWork(this.opts.career || "tamir", this.opts.employer || "ATÖLYE", this.opts.color || "#ffc43c");
     this.point("exit", 0, this.D / 2 - 0.6, 1.3, "E · Dışarı çık");
@@ -359,6 +361,54 @@
     var tx = ctex("hn" + name, 512, 96, function (ctx, w, h) { ctx.fillStyle = "#15171a"; ctx.fillRect(0, 0, w, h); ctx.fillStyle = P.accent; ctx.fillRect(0, h - 8, w, 8); ctx.fillStyle = "#fff"; ctx.font = "700 44px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(name || "Ev", w / 2, h / 2); });
     var plate = new T.Mesh(new T.PlaneGeometry(2.4, 0.45), new T.MeshBasicMaterial({ map: tx })); plate.position.set(0, H - 0.5, D / 2 - 0.04); plate.rotation.y = Math.PI; sc.add(plate);
   };
+  // ---- KARAKOL: bekleme salonu, memur masası, iki nezarethane hücresi (parmaklıklı, sürgülü kapı) ----
+  Room.prototype.buildStation = function (jailed) {
+    var W = this.W, D = this.D, H = this.H, self = this, sc = this.scene;
+    this.shell(tiles("kr", "#c9ccd1", "#b9bec6", 2), "#dfe4ea", "#1d3fbf");
+    var navy = M("#1f2a44", 0.6), steel = M("#9aa3ad", 0.3, 0.8), wood = M("#5a3a24", 0.6), conc = M("#a8a49c", 0.95);
+    // masa ve memur
+    this.box(4, 1.1, 0.9, wood, -4, 0, 2.6, true); this.box(4.2, 0.06, 1.1, M("#2a2d33", 0.4), -4, 1.1, 2.6);
+    var mon = new T.Mesh(new T.BoxGeometry(0.6, 0.4, 0.05), M("#1b1d22")); mon.position.set(-3.4, 1.4, 2.4); sc.add(mon);
+    this.officer = this.person({ jacket: "#1f2a44", sleeves: true, top: "#9fb4d0", bottom: "#1b2233", style: "cap", capColor: "#1f2a44", bag: false }, -4, 1.6, 0, "idle");
+    this.point("masa", -4, 3.8, 1.5, "E · Nöbetçi memur");
+    // bekleme sırası, panolar
+    for (var b = 0; b < 3; b++) { this.box(1.6, 0.45, 0.5, steel, W / 2 - 1.2, 0, 1 + b * 1.8, true, Math.PI / 2); }
+    var board = new T.Mesh(new T.PlaneGeometry(3, 1.6), new T.MeshBasicMaterial({ map: ctex("aranan", 384, 200, function (ctx, w, h) { ctx.fillStyle = "#e9e6df"; ctx.fillRect(0, 0, w, h); ctx.fillStyle = "#c8102e"; ctx.font = "700 30px sans-serif"; ctx.fillText("ARANIYOR", 110, 34); for (var i = 0; i < 4; i++) { ctx.fillStyle = "#9aa3ad"; ctx.fillRect(18 + i * 90, 52, 72, 92); ctx.fillStyle = "#5c6670"; ctx.beginPath(); ctx.arc(54 + i * 90, 88, 20, 0, 7); ctx.fill(); ctx.fillRect(36 + i * 90, 110, 36, 30); ctx.fillStyle = "#15171a"; ctx.font = "14px sans-serif"; ctx.fillText("₺" + (5 + i * 3) + ".000", 28 + i * 90, 166); } }) }));
+    board.position.set(W / 2 - 0.03, 1.9, -0.6); board.rotation.y = -Math.PI / 2; sc.add(board);
+    var flag = new T.Mesh(new T.PlaneGeometry(1.2, 0.8), M("#c8102e", 0.8)); flag.position.set(-W / 2 + 0.05, 2.3, 2); flag.rotation.y = Math.PI / 2; sc.add(flag);
+    // hücreler: arka bölüm (z < -2), parmaklıklar z = -2
+    var zb = -2, cellW = W / 2 - 1.2;
+    this.box(2.2, H, D / 2 + zb + 0.2, conc, 0, 0, (-D / 2 + zb) / 2, true); // hücreler arası duvar
+    var barG = new T.CylinderGeometry(0.03, 0.03, H - 0.2, 6), self2 = this;
+    function bars(x0, x1) { for (var x = x0; x <= x1 + 0.001; x += 0.16) { var m = new T.Mesh(barG, steel); m.position.set(x, (H - 0.2) / 2, zb); sc.add(m); } var rail = new T.Mesh(new T.BoxGeometry(x1 - x0, 0.08, 0.08), steel); rail.position.set((x0 + x1) / 2, 1.1, zb); sc.add(rail); var top = rail.clone(); top.position.y = H - 0.25; sc.add(top); self2.colliders.push({ x: (x0 + x1) / 2, z: zb, hx: (x1 - x0) / 2, hz: 0.1 }); }
+    // sol hücre (oyuncu): kapı x -5.6 .. -4.0
+    var dx0 = -5.6, dx1 = -4.0; bars(-W / 2 + 0.1, dx0 - 0.05); bars(dx1 + 0.05, -1.15);
+    var door = new T.Group(); for (var x2 = dx0; x2 <= dx1 + 0.001; x2 += 0.16) { var m2 = new T.Mesh(barG, steel); m2.position.set(x2, (H - 0.2) / 2, 0); door.add(m2); } var dr = new T.Mesh(new T.BoxGeometry(dx1 - dx0, 0.08, 0.08), steel); dr.position.set((dx0 + dx1) / 2, 1.1, 0); door.add(dr);
+    var lock = new T.Mesh(new T.BoxGeometry(0.16, 0.22, 0.12), M("#2a2d33", 0.3, 0.6)); lock.position.set(dx1 - 0.1, 1.1, 0.05); door.add(lock);
+    door.position.z = zb - 0.12; sc.add(door); this.cellDoor = door; this.doorCol = { x: (dx0 + dx1) / 2, z: zb, hx: (dx1 - dx0) / 2 + 0.05, hz: 0.12 }; this.colliders.push(this.doorCol);
+    bars(1.15, W / 2 - 0.1); // sağ hücre
+    // hücre içi: ranza, klozet, lavabo, yüksek pencere
+    [[-W / 2 + 1.0, -1], [W / 2 - 1.0, 1]].forEach(function (q) {
+      self.box(0.9, 0.45, 2.2, steel, q[0], 0, -D / 2 + 1.5, true); self.box(0.8, 0.12, 2.0, M("#5c6670", 0.9), q[0], 0.45, -D / 2 + 1.5);
+      var wc = new T.Mesh(new T.CylinderGeometry(0.22, 0.18, 0.42, 12), M("#c9ccd1", 0.25, 0.7)); wc.position.set(q[0] + q[1] * -3.6, 0.21, -D / 2 + 0.4); sc.add(wc);
+      var wn = new T.Mesh(new T.PlaneGeometry(1.0, 0.5), new T.MeshBasicMaterial({ color: 0xcfe3f2 })); wn.position.set(q[0] + q[1] * -1.8, H - 0.6, -D / 2 + 0.02); sc.add(wn); self.windowMats = (self.windowMats || []).concat([wn.material]);
+      for (var k = 0; k < 6; k++) { var wb = new T.Mesh(new T.CylinderGeometry(0.02, 0.02, 0.5, 6), steel); wb.position.set(q[0] + q[1] * -1.8 - 0.45 + k * 0.18, H - 0.6, -D / 2 + 0.05); sc.add(wb); }
+    });
+    var graf = new T.Mesh(new T.PlaneGeometry(1.4, 0.7), new T.MeshBasicMaterial({ map: ctex("cellgraf", 256, 128, function (ctx, w, h) { ctx.clearRect(0, 0, w, h); ctx.strokeStyle = "rgba(40,40,40,.7)"; ctx.lineWidth = 3; for (var g = 0; g < 4; g++) { ctx.beginPath(); ctx.moveTo(20 + g * 16, 30); ctx.lineTo(20 + g * 16, 100); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(10, 70); ctx.lineTo(90, 60); ctx.stroke(); ctx.font = "700 26px sans-serif"; ctx.fillStyle = "rgba(40,40,40,.7)"; ctx.fillText("V.V. 2026", 110, 70); }), transparent: true }));
+    graf.position.set(-W / 2 + 0.03, 1.5, -D / 2 + 3.2); graf.rotation.y = Math.PI / 2; sc.add(graf);
+    // diğer hücrede bir mahkûm
+    this.person({ jacket: "#e07b00", sleeves: true, bottom: "#e07b00", style: "bald" }, W / 2 - 1.0, -D / 2 + 1.5, -Math.PI / 2, "sit");
+    this.point("kefalet", (dx0 + dx1) / 2, zb - 0.8, 1.0, "E · Kefalet öde / avukat");
+    this.point("bekle", -W / 2 + 1.0, -D / 2 + 2.8, 1.2, "E · Ranzaya yat · cezanı çek");
+    this.sign("KARAKOL", "#1d3fbf");
+    if (!jailed) this.openCell(true);
+  };
+  Room.prototype.openCell = function (instant) {
+    var i = this.colliders.indexOf(this.doorCol); if (i >= 0) this.colliders.splice(i, 1);
+    this.cellOpen = true; this.doorSlide = instant ? 1.6 : 0;
+    if (instant && this.cellDoor) this.cellDoor.position.x = 1.6;
+    this.points = this.points.filter(function (q) { return q.kind !== "kefalet" && q.kind !== "bekle"; });
+  };
   Room.prototype.counter = function (x, z, len, alongZ) {
     var wood = M("#5c6670", 0.6), top = M("#e9e6df", 0.3);
     if (alongZ) { this.box(0.9, 1.0, len, wood, x, 0, z, true); this.box(1.05, 0.05, len + 0.1, top, x, 1.0, z); }
@@ -402,6 +452,8 @@
       c.animate(dt, speed, { wave: n.wave > 0, sit: n.mode === "sit", handsUp: (n.mode === "cashier" && self.scared > 0) || n.mode === "mannequin" && false, still: n.mode === "mannequin" });
     });
     if (this.scared > 0) this.scared -= dt;
+    if (this.cellDoor && this.cellOpen && this.doorSlide < 1.6) { this.doorSlide = Math.min(1.6, this.doorSlide + dt * 1.2); this.cellDoor.position.x = this.doorSlide; }
+    if (this.fire) { var fs = 0.85 + Math.sin(this.time * 17) * 0.1 + Math.sin(this.time * 7.3) * 0.08; this.fire.scale.set(fs, 0.9 + Math.sin(this.time * 11) * 0.15, fs); }
     // oyuncu karakteri
     if (this.playerRig) {
       var spd = Math.hypot(p.vx, p.vz), r = this.playerRig;
@@ -434,5 +486,5 @@
   Room.prototype.dispose = function () {
     this.scene.traverse(function (o) { if (o.geometry && !o.geometry.parameters) o.geometry.dispose(); });
   };
-  root.VVInteriors = { Room: Room, TYPES: ["market", "kafe", "giyim", "banka", "isyeri", "ev"], HOME_TIERS: HOME_TIERS };
+  root.VVInteriors = { Room: Room, TYPES: ["market", "kafe", "giyim", "banka", "isyeri", "ev", "karakol"], HOME_TIERS: HOME_TIERS };
 })(typeof self !== "undefined" ? self : this);
