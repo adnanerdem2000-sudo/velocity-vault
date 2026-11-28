@@ -240,7 +240,7 @@
       h += '<div class="wlist" id="mpPlayers">' + playersHtml(ms, host) + '</div>';
       if (mpRace && !mpRace.result) h += '<p class="small">Yarış sürüyor: ' + esc(mpRace.def.name) + '</p>';
       if (me) {
-        h += '<h3 class="group">Yarış başlat<small>odadaki herkes ızgaraya ışınlanır · 5 sn geri sayım</small></h3><div class="mpraces">' + W.races.map(function (d) { return '<button class="btn sm ghost" data-mp="race" data-id="' + d.id + '">' + esc(d.name) + '<small>' + (d.path.len * d.laps / 1000).toFixed(1) + ' km</small></button>'; }).join("") + '</div>';
+        h += '<h3 class="group">Yarış başlat<small>odadaki herkes ızgaraya ışınlanır · 5 sn geri sayım</small></h3><div class="mpraces">' + W.races.filter(function (d) { return !d.craft; }).map(function (d) { return '<button class="btn sm ghost" data-mp="race" data-id="' + d.id + '">' + esc(d.name) + '<small>' + (d.path.len * d.laps / 1000).toFixed(1) + ' km</small></button>'; }).join("") + '</div>';
       } else h += '<p class="muted small">Yarışı oda kurucusu (' + esc(host ? clean(host.presence.nick) : "—") + ') başlatır. Hazır olmak için bir araca bin.</p>';
       h += '<h3 class="group">Sohbet</h3><ul class="mpchat" id="mpChat"></ul><div class="row"><input class="pick" id="mpSay" maxlength="120" placeholder="Mesaj yaz…" autocomplete="off"><button class="btn sm" data-mp="say">Gönder</button></div>';
       h += '<div class="row"><button class="btn ghost" data-mp="goto">Kurucunun yanına git</button><button class="btn ghost danger" data-mp="leave">Odadan çık</button></div>';

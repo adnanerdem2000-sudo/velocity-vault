@@ -621,6 +621,18 @@
     Object.keys(this.tagObjs).forEach(function (id) { if (!seen[id]) { var o = self.tagObjs[id]; self.scene.remove(o); o.material.map.dispose(); o.material.dispose(); delete self.tagObjs[id]; } });
   };
   // Yayalar: örneklenmiş gövde/baş/bacak
+  WorldView.prototype.syncCops = function (dt) {
+    var S = this.S, sc = this.scene, self = this, seen = {}; this.copRigs = this.copRigs || {};
+    if (!root.VVPeople) return;
+    (S.cops || []).forEach(function (c) {
+      seen[c.id] = true; var r = self.copRigs[c.id];
+      if (!r) { r = self.copRigs[c.id] = new root.VVPeople.Character(root.VVPeople.randomLook(c.id * 17 + 3, { top: "#9fb4d0", jacket: "#1f2a44", sleeves: true, bottom: "#1b2233", shoes: "#111", style: "cap", capColor: "#1f2a44", bag: false, skirt: false, build: 1.08 }));
+        var badge = new T.Mesh(new T.BoxGeometry(0.09, 0.06, 0.02), new T.MeshStandardMaterial({ color: 0xf2c230, metalness: 0.8, roughness: 0.3 })); badge.position.set(0.08, 1.32, 0.16); r.root.add(badge); sc.add(r.root); }
+      r.root.position.set(c.x, 0.02 + (Wd.surfaceAt(self.W, c.x, c.z) === "pave" ? 0.14 : 0), c.z); r.root.rotation.y = -c.h + Math.PI / 2;
+      r.animate(dt, c.spd || 0, { handsUp: false });
+    });
+    Object.keys(this.copRigs).forEach(function (id) { if (!seen[id]) { sc.remove(self.copRigs[id].root); delete self.copRigs[id]; } });
+  };
   WorldView.prototype.syncPeds = function () {
     var S = this.S, sc = this.scene, N = 48;
     if (!this.pedMeshes) {
@@ -869,8 +881,11 @@
   // ---------- Hedef işaretleri ----------
   WorldView.prototype.setTarget = function (pt, color) {
     if (!pt) { this.target.visible = false; return; }
-    this.target.visible = true; this.target.position.set(pt.x, 0, pt.z);
+    this.target.visible = true;
     if (color) { this.targetRing.material.color.set(color); this.targetBeam.material.color.set(color); }
+    if (pt.ring) { // hava parkuru: havada dikey halka
+      var k = pt.ring / 6.5; this.target.position.set(pt.x, (pt.y || 0) - 7.2 * k, pt.z); this.target.scale.setScalar(k); this.targetBeam.visible = false;
+    } else { this.target.position.set(pt.x, 0, pt.z); this.target.scale.setScalar(1); this.targetBeam.visible = true; }
     this.targetRing.rotation.y = pt.h !== undefined ? -pt.h + Math.PI / 2 : this.time;
   };
 
@@ -895,7 +910,7 @@
     var steps = Math.max(1, Math.min(4, Math.round(dt * 60))), sdt = dt / steps;
     for (var i = 0; i < steps; i++) { var stepInp = i === 0 ? inp : Object.assign({}, inp, { useCar: false }); evs = evs.concat(Wd.stepSession(this.W, S, stepInp, sdt, this.opts.pool)); }
     this.time += dt;
-    this.lastDt = dt; this.syncVehicles(dt); this.syncPeds(); this.updateSignals(); this.handleEvents(evs); this.updateFx(dt); this.updateCamera(dt);
+    this.lastDt = dt; this.syncVehicles(dt); this.syncPeds(); this.syncCops(dt); this.updateSignals(); this.handleEvents(evs); this.updateFx(dt); this.updateCamera(dt);
     var pv = Wd.playerVehicle(S), fx = pv ? pv.x : S.player.x, fz = pv ? pv.z : S.player.z;
     this.sun.position.set(fx + this.sunDir.x * 200, this.sunDir.y * 200, fz + this.sunDir.z * 200); this.sun.target.position.set(fx, 0, fz); this.sun.target.updateMatrixWorld();
     this.sky.position.set(this.camera.position.x, 0, this.camera.position.z);
@@ -939,7 +954,7 @@
     ctx.drawImage(mi.canvas, -(px + half) * s, -(pz + half) * s);
     var M = function (x) { return x * s; };
     if (route && route.length > 1) { ctx.strokeStyle = "#b46cff"; ctx.lineWidth = 5 / zoom; ctx.beginPath(); route.forEach(function (p, i) { var x = M(p.x - px), y = M(p.z - pz); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke(); }
-    S.vehicles.forEach(function (v) { if (v === pv) return; var x = M(v.x - px), y = M(v.z - pz); ctx.fillStyle = v.remote ? (v.tagColor || "#4fd8ff") : v.police ? (Math.floor(Date.now() / 250) % 2 ? "#ff3040" : "#3070ff") : v.racer ? "#ff3d6e" : v.enterable ? "#2fbf71" : "rgba(255,255,255,.55)"; ctx.beginPath(); ctx.arc(x, y, (v.remote ? 6 : v.police || v.racer || v.enterable ? 4 : 2.4) / zoom, 0, 7); ctx.fill(); if (v.remote) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 / zoom; ctx.stroke(); } });
+    S.vehicles.forEach(function (v) { if (v === pv) return; var x = M(v.x - px), y = M(v.z - pz); ctx.fillStyle = v.remote ? (v.tagColor || "#4fd8ff") : v.police ? (Math.floor(Date.now() / 250) % 2 ? "#ff3040" : "#3070ff") : v.racer ? "#ff3d6e" : v.enterable ? "#2fbf71" : "rgba(255,255,255,.55)"; ctx.beginPath(); ctx.arc(x, y, (v.remote ? 6 : v.police || v.racer || v.enterable ? 4 : 2.4) / zoom, 0, 7); ctx.fill(); if (v.remote) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 / zoom; ctx.stroke(); } }); (S.cops || []).forEach(function (c) { ctx.fillStyle = "#3070ff"; ctx.beginPath(); ctx.arc(M(c.x - px), M(c.z - pz), 2.6 / zoom, 0, 7); ctx.fill(); });
     (this.remoteFeet || []).forEach(function (f) { var x = M(f.x - px), y = M(f.z - pz); ctx.fillStyle = f.color; ctx.beginPath(); ctx.arc(x, y, 5 / zoom, 0, 7); ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 / zoom; ctx.stroke(); });
     var self = this; ctx.font = (14 / zoom) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     this.W.places.forEach(function (p) { var x = M(p.x - px), y = M(p.z - pz); ctx.save(); ctx.translate(x, y); ctx.rotate(hd + Math.PI / 2); ctx.fillStyle = p.color || "#ffc43c"; ctx.beginPath(); ctx.arc(0, 0, 8 / zoom, 0, 7); ctx.fill(); ctx.fillText(p.icon || "", 0, 0.5); ctx.restore(); });

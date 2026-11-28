@@ -51,7 +51,7 @@
     c.vx = lerp(c.vx, fx * c.speed, k); c.vz = lerp(c.vz, fz * c.speed, k);
     var ox = c.x, oz = c.z; c.x += c.vx * dt; c.z += c.vz * dt;
     // kıyı: burun ya da gövde karaya değerse dur ve hafif geri sek
-    var nose = W.isWater(c.x + fx * p.length * 0.45 * Math.sign(c.speed || 1), c.z + fz * p.length * 0.45 * Math.sign(c.speed || 1)) && W.isWater(c.x, c.z);
+    var sea = W.isSea || W.isWater, nose = sea(c.x + fx * p.length * 0.45 * Math.sign(c.speed || 1), c.z + fz * p.length * 0.45 * Math.sign(c.speed || 1)) && sea(c.x, c.z);
     if (!nose) {
       var mag = Math.abs(c.speed); c.x = ox; c.z = oz; c.speed *= -0.25; c.vx *= -0.2; c.vz *= -0.2;
       if (mag > 4) { c.damage = Math.min(100, (c.damage || 0) + Math.min(10, mag * 0.5)); ctx.events.push({ t: t, type: "wall", car: c.id, what: "shore", mag: mag }); }
