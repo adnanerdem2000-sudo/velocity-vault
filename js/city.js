@@ -43,6 +43,8 @@
       S = Wd.createSession(W, { x: w.x != null ? w.x : gar.x, z: w.z != null ? w.z : gar.z - 4, yaw: w.yaw != null ? w.yaw : -Math.PI / 2, seed: (st.seed || 7) + st.week * 31 + (st.day || 1) });
       var pm = D.cars.find(function (m) { return m.body === "sedan" && m.rarity === 2; }) || pool[0].model;
       Wd.spawnCraft(W, S); spawnFleet();
+      S.turf = st.turf = st.turf || {}; ammo(); S.player.aimSkill = st.aimSkill || 0;
+      if (w.weapon && w.weapon !== "yumruk" && w.weapon !== "sopa" && (st.inventory || {})[w.weapon]) S.player.weapon = w.weapon;
       if (w.hp > 0) S.player.hp = w.hp; if (w.armor) S.player.armor = w.armor; if (w.weapon === "sopa" && (st.inventory || {}).sopa) S.player.weapon = "sopa";
       S.policeModel = { model: pm, params: Object.assign(paramsFor(null, pm), { topSpeed: Math.max(paramsFor(null, pm).topSpeed, 52), accel: Math.max(paramsFor(null, pm).accel, 11) }) };
       // Oyuncunun aracı garaj önünde park hâlinde
@@ -198,7 +200,10 @@
       if (S.player.boostT > 0) S.player.boostT -= dt;
       if (mp) mp.frame(dt);
       if (inp.interact) { if (view.room) roomInteract(); else interact(); }
-      if (inp.switchWeapon && !view.room) { if (inv().sopa > 0) { S.player.weapon = S.player.weapon === "sopa" ? "yumruk" : "sopa"; msg(S.player.weapon === "sopa" ? "🏏 Sopa" : "👊 Yumruk"); } else msg("Sopan yok — marketten alabilirsin"); }
+      if (inp.switchWeapon && !view.room) cycleWeapon();
+      storyTick();
+      if (ui.lastDay === undefined) ui.lastDay = st.week * 7 + (st.day || 1);
+      if (ui.lastDay !== st.week * 7 + (st.day || 1)) { ui.lastDay = st.week * 7 + (st.day || 1); var nT = Object.keys(st.turf || {}).filter(function (k) { return st.turf[k]; }).length; if (nT) { st.balance += nT * 1500; toast("🏴 Bölge geliri: +" + fmt(nT * 1500), "ok"); api.save(); } }
       if (view.consume("i")) openBag();
       if (view.consume("o")) openMp();
       if (inp.map) toggleMap();
@@ -210,6 +215,7 @@
       if (performance.now() - lastSave > 20000) { lastSave = performance.now(); saveWorld(); }
     }
     function handleEvent(ev) {
+      storyEvent(ev);
       var st = state(), pv = Wd.playerVehicle(S);
       switch (ev.type) {
         case "enter": var v = S.vehicles.find(function (q) { return q.id === ev.car; }); if (v) { var kind = v.p.kind; msg((v.own ? "" : v.rental || v.rented ? "Kiralık · " : "") + v.model.brand + " " + v.model.model + (kind === "heli" ? " · W: kalk/ileri · Shift/Q yüksel · Boşluk/Z alçal" : kind === "plane" ? " · W'ye bas: " + Math.round(v.p.vRot * 3.6) + " km/s'de kendiliğinden kalkar · Shift/Q burun yukarı · Boşluk/Z aşağı" : kind === "boat" ? " · W gaz, A/D dümen" : "")); } break;
@@ -231,6 +237,9 @@
         case "pickup": if (ev.kind === "para") { st.balance += ev.amount; msg("₺ +" + fmt(ev.amount)); } else msg(ev.kind === "can" ? "❤ +50 can" : "🛡 Zırh doldu"); api.save(); break;
         case "ko": if (Math.random() < 0.5) msg("💥 Yere serdin!"); break;
         case "copKo": msg("👮 Polisi yere serdin! Aranma arttı"); break;
+        case "noAmmo": msg("Mermi bitti — silahçıdan al (Q ile yumruğa geç)"); break;
+        case "gangKo": { var gg = W.gangs.find(function (g) { return g.id === ev.gang; }); if (!st.turf || !st.turf[ev.gang]) msg("🎯 " + gg.name + ": " + Math.min(10, ev.n) + " / 10 · bölge için"); break; }
+        case "turfTaken": { var gt = W.gangs.find(function (g) { return g.id === ev.gang; }); st.turf = st.turf || {}; st.turf[ev.gang] = true; S.turf = st.turf; st.reputation += 10; view._map = null; bigText("BÖLGE SENİN", "#e8903a", 2.4); toast("🏴 " + gt.name + " bölgesi ele geçirildi · her gün +" + fmt(1500), "ok"); api.save(); break; }
         case "escaped": msg("Polisten kurtuldun"); st.reputation += 1; break;
         case "raceGo": msg("GO!"); break;
         case "checkpoint": msg("Kontrol noktası " + ev.k + " / " + ev.n); break;
@@ -253,18 +262,100 @@
         if (v) { v.driven = false; v.ai = { type: "despawn" }; v.ghost = true; } else if (cur) { cur.driven = false; }
         pl.mode = "foot"; pl.vehicle = null;
         pl.x = hs.x + Math.cos(hs.out || 0) * 5; pl.z = hs.z + Math.sin(hs.out || 0) * 5; pl.yaw = hs.out || 0; pl.vx = pl.vz = 0; pl.hp = 100; pl.armor = 0;
-        var I = inv(); if (I.sopa) { I.sopa = 0; pl.weapon = "yumruk"; toast("Sopan kayboldu", "warn"); }
+        loseWeapons("Silahların kayboldu");
         var fee = 500; st.balance -= fee; S.wanted.stars = 0; S.wanted.heat = 0; S.wanted.coolT = 0; S.wanted.seen = false; S.wanted.searching = false; S.cops = [];
         S.vehicles.forEach(function (q) { if (q.police && q.ai && q.ai.type !== "patrol") q.ai = { type: "despawn" }; });
         toast("Hastanede kendine geldin · tedavi " + fmt(fee), "warn"); msg("🏥 " + hs.name + " · tedavi −" + fmt(fee)); view.camInit = false; view.footInit = false; api.save();
       }, 2600);
+    }
+    // ---------- Silahlar ----------
+    var GUNS = { tabanca: { price: 1500, ammo: [24, 120], start: 24 }, pompali: { price: 3500, ammo: [12, 180], start: 12 }, makineli: { price: 6000, ammo: [90, 300], start: 90 } };
+    var WORDER = ["yumruk", "sopa", "tabanca", "pompali", "makineli"];
+    function ammo() { var st = state(); st.ammo = st.ammo || {}; S.player.ammo = st.ammo; return st.ammo; }
+    function owned(w) { return w === "yumruk" || inv()[w] > 0; }
+    function cycleWeapon() { var cur = WORDER.indexOf(S.player.weapon || "yumruk"); for (var k = 1; k <= WORDER.length; k++) { var w = WORDER[(cur + k) % WORDER.length]; if (owned(w)) { S.player.weapon = w; var WP = Wd.WEAPONS[w]; msg(WP.icon + " " + WP.name + (WP.gun ? " · " + (ammo()[w] || 0) + " mermi" : "")); return; } } }
+    function loseWeapons(why) { var I = inv(), lost = ["sopa", "tabanca", "pompali", "makineli"].filter(function (w) { return I[w] > 0; }); lost.forEach(function (w) { I[w] = 0; }); var A = ammo(); Object.keys(A).forEach(function (k) { A[k] = 0; }); S.player.weapon = "yumruk"; if (lost.length) toast(why, "warn"); }
+    function gunShopPanel() {
+      var st = state(), disc = view.room && view.room.place && view.room.place.id === "silahci_2" ? 0.9 : 1, A = ammo(), h = '<h2>🔫 ' + esc(view.room.place.name) + '</h2><h3 class="group">Silahlar</h3><div class="wlist">';
+      Object.keys(GUNS).forEach(function (w) { var G = GUNS[w], WP = Wd.WEAPONS[w], pr = Math.round(G.price * disc), have = inv()[w] > 0;
+        h += '<div class="witem' + (have ? " hl" : "") + '"><div><b>' + WP.icon + ' ' + WP.name + (have ? ' · sende' : '') + '</b><span class="muted small">Hasar ' + WP.dmg + (WP.pellets > 1 ? '×' + WP.pellets : '') + ' · menzil ' + WP.range + ' m' + (WP.auto ? ' · basılı tut: seri' : '') + ' · ' + G.start + ' mermiyle</span></div>' + (have ? '' : '<button class="btn sm" data-wact="buy-gun" data-id="' + w + '"' + (st.balance < pr ? " disabled" : "") + '>' + fmt(pr) + '</button>') + '</div>'; });
+      h += '</div><h3 class="group">Mühimmat<small>elinde: ' + Object.keys(GUNS).map(function (w) { return Wd.WEAPONS[w].icon + " " + (A[w] || 0); }).join(" · ") + '</small></h3><div class="wlist">';
+      Object.keys(GUNS).forEach(function (w) { var G = GUNS[w], pr = Math.round(G.ammo[1] * disc), have = inv()[w] > 0;
+        h += '<div class="witem"><div><b>' + Wd.WEAPONS[w].icon + ' ' + G.ammo[0] + ' mermi</b><span class="muted small">' + Wd.WEAPONS[w].name + (have ? '' : ' · önce silahı al') + '</span></div><button class="btn sm ghost" data-wact="buy-ammo" data-id="' + w + '"' + (!have || st.balance < pr ? " disabled" : "") + '>' + fmt(pr) + '</button></div>'; });
+      h += '<div class="witem"><div><b>🦺 Çelik yelek</b><span class="muted small">Zırh 100</span></div><button class="btn sm ghost" data-wact="buy" data-id="yelek"' + (st.balance < 600 ? " disabled" : "") + '>' + fmt(600) + '</button></div></div><p class="muted small">Silahı <b>Q</b> ile seç. Sol tık / J (telefonda 🔫) ateş; makineli basılı tutunca seri atar. Yakalanır ya da ölürsen silahlarını kaybedersin.</p>';
+      ui.panelKind = null; setPanel(h);
+    }
+    var HAIRC = ["#1b1612", "#5a3a1d", "#8a5a2a", "#d9b26a", "#e8e4d8", "#c8102e", "#1d4ed8", "#2bb5a0"], HAIRS = ["short", "long", "bun", "pony", "curly", "bald"], HAIRL = { short: "Kısa", long: "Uzun", bun: "Topuz", pony: "At kuyruğu", curly: "Kıvırcık", bald: "Kazıtılmış" };
+    function barberPanel() {
+      var st = state(), o = st.outfit || {}, beard = (o.face || 0) % 5 === 4;
+      setPanel('<h2>💈 ' + esc(view.room.place.name) + '</h2><h3 class="group">Saç modeli<small>₺120</small></h3><div class="swatches">' + HAIRS.map(function (h) { return '<button class="btn sm ghost' + (o.style === h ? " on" : "") + '" data-wact="hair" data-id="' + h + '">' + HAIRL[h] + '</button>'; }).join("") + '</div>' +
+        '<h3 class="group">Saç rengi<small>₺80</small></h3><div class="swatches">' + HAIRC.map(function (c) { return '<button class="sw' + (o.hair === c ? " on" : "") + '" style="background:' + c + '" data-wact="haircol" data-id="' + c + '"></button>'; }).join("") + '</div>' +
+        '<h3 class="group">Sakal<small>₺60</small></h3><div class="row"><button class="btn sm ' + (beard ? "ghost" : "") + '" data-wact="beard" data-id="1"' + (beard ? " disabled" : "") + '>Sakal bırak</button><button class="btn sm ' + (beard ? "" : "ghost") + '" data-wact="beard" data-id="0"' + (!beard ? " disabled" : "") + '>Tıraş ol</button></div><p class="muted small">Değişiklik hemen aynada ve karakterinde görünür.</p>');
+    }
+    function applyLook(change, price) { var st = state(); if (st.balance < price) return toast("Paran yetmiyor", "warn"); st.balance -= price; st.outfit = Object.assign({}, st.outfit || {}, change); view.setOutfit(st.outfit); api.save(); barberPanel(); toast("Yeni görünüm · " + fmt(price), "ok"); }
+    // ---------- Hikâye: Rıza Baba ----------
+    var STORY = [
+      { id: "borc", title: "Borç Tahsili", reward: 2500, intro: "“Selim bana borçlu, sanayide takılıyor. Git, aklını başına getir; cebindekini bana getir.”", steps: [{ t: "go", at: "selim", label: "Sanayi'de Borçlu Selim'i bul", spawn: "selim" }, { t: "ko", label: "Selim'i yere ser (karşılık verecek)" }, { t: "pickup", label: "Düşen parayı al" }, { t: "go", at: "riza", label: "Rıza Baba'ya dön" }] },
+      { id: "plaka", title: "Sıcak Plaka", reward: 4000, intro: "“Limanda kırmızı bir spor araba var. Al onu, Hurdacı'ya götür. Dikkat et, kartallar oralarda.”", steps: [{ t: "go", at: "car", label: "Limandaki kırmızı spor arabayı bul", spawn: "car" }, { t: "enter", label: "Kırmızı arabaya bin", heat: 9 }, { t: "deliver", at: "hurdaci", label: "Arabayı Hurdacı'ya götür" }] },
+      { id: "kacis", title: "Kaçış", reward: 5000, intro: "“Yeğenim karakoldan çıktı, ama polis onu takip ediyor. Arabayla karakolun önüne git, onu al, polisleri ek ve buraya getir.”", steps: [{ t: "go", at: "karakol", label: "Arabayla Merkez Karakolu'nun önüne git", vehicle: true, heat: 17 }, { t: "lose", label: "Polisleri ek (yıldızları sıfırla)" }, { t: "go", at: "riza", label: "Yeğeni Rıza Baba'ya bırak" }] },
+      { id: "liman", title: "Liman Savaşı", reward: 8000, intro: "“Liman Kartalları mallarımıza el koydu. Git, 6 tanesini yere ser. Silahçıdan bir şeyler al, lazım olur.”", steps: [{ t: "go", at: "liman", label: "Liman'a git" }, { t: "gangko", gang: "kartal", n: 6, label: "Liman Kartalları'ndan 6 kişiyi yere ser" }, { t: "go", at: "riza", label: "Rıza Baba'ya dön" }] },
+      { id: "vurgun", title: "Büyük Vurgun", reward: 15000, intro: "“Son iş: Vault Bankası. Kasayı boşalt, polisi ek, buraya gel. Sonra emekli oluruz.”", steps: [{ t: "rob", label: "Vault Bankası'nın kasasını soy (içeride R'ye basılı tut)" }, { t: "lose", label: "Polisleri ek" }, { t: "go", at: "riza", label: "Rıza Baba'ya dön" }] }
+    ];
+    function story() { var st = state(); st.story = st.story || { done: 0 }; return st.story; }
+    function storyPoint(at) { if (at === "riza" || at === "karakol" || at === "hurdaci") { var pl = placeById(at); return pl && { x: pl.x, z: pl.z }; } var q = W.storyPts[at]; return q && { x: q.x, z: q.z }; }
+    function storyClean() { var A = ui.story; if (!A) return; if (A.ped) { S.peds = S.peds.filter(function (p) { return p.id !== A.ped; }); } if (A.car) { var c = S.vehicles.find(function (v) { return v.id === A.car; }); if (c && c !== Wd.playerVehicle(S)) Wd.removeVehicle(S, c); } }
+    function storyStep() {
+      var A = ui.story, M = STORY[A.i], st0 = M.steps[A.step]; if (!st0) return storyDone();
+      A.kills = 0;
+      if (st0.spawn === "selim") { var q = storyPoint("selim"), p = Wd.spawnStoryPed(S, q.x + 7, q.z + 5, { hp: 140, brave: true, look: 5, name: "Selim" }); A.ped = p.id; }
+      if (st0.spawn === "car") { var q2 = storyPoint("car"), sm = D.cars.find(function (m) { return /coupe|sport|roadster|super/.test(m.body) && m.rarity <= 3 && !m.restorationOf; }), mdl = sm ? { model: sm, params: paramsFor(null, sm) } : (pool || []).slice().sort(function (a, b) { return (b.params.pw || 0) - (a.params.pw || 0); })[0]; if (mdl) { var cv = Wd.addVehicle(S, mdl.params, q2.x + 8, q2.z + 8, 0.6, { model: mdl.model, enterable: true, driven: false, storyCar: true, paint: "#c8102e" }); A.car = cv.id; } }
+      msg("🎩 " + st0.label); updateHud(true);
+    }
+    function storyNext(extra) { var A = ui.story, st0 = STORY[A.i].steps[A.step]; if (st0.heat) Wd.addHeat(S, st0.heat, S.player.x, S.player.z); A.step++; storyStep(); }
+    function storyStart(i) { if (ui.story || S.mission || S.race) return; ui.story = { i: i, step: 0 }; var M = STORY[i]; closePanel(); toast("🎩 " + M.title + " başladı", "ok"); storyStep(); }
+    function storyDone() { var A = ui.story, M = STORY[A.i], st = state(); storyClean(); ui.story = null; st.balance += M.reward; st.stats.moneyEarned += M.reward; st.reputation += 5; story().done = Math.max(story().done, A.i + 1); api.save();
+      setPanel('<h2>✅ ' + esc(M.title) + '</h2><p class="reward">+' + fmt(M.reward) + ' · +5 itibar</p><p>' + (A.i + 1 < STORY.length ? "Rıza Baba: “İyi iş. Yeni bir işim olunca kahveye uğra.”" : "Rıza Baba: “Hepsini hallettin. Bu şehir artık senin.” 🎉 Hikâye tamamlandı!") + '</p>'); }
+    function storyFail(why) { if (!ui.story) return; var M = STORY[ui.story.i]; storyClean(); ui.story = null; toast("🎩 " + M.title + " başarısız: " + why + " · Rıza Baba'dan tekrar al", "warn"); }
+    function storyTick() {
+      var A = ui.story; if (!A) return; var st0 = STORY[A.i].steps[A.step]; if (!st0) return; var pv = Wd.playerVehicle(S), px = pv ? pv.x : S.player.x, pz = pv ? pv.z : S.player.z;
+      if (st0.t === "go") { var q = storyPoint(st0.at); if (q && Math.hypot(q.x - px, q.z - pz) < (st0.at === "liman" ? 60 : 10) && (!st0.vehicle || pv)) storyNext(); }
+      else if (st0.t === "deliver") { var q3 = storyPoint(st0.at); if (pv && pv.id === A.car && Math.hypot(q3.x - px, q3.z - pz) < 12) { Wd.exitVehicle(W, S); var cv = S.vehicles.find(function (v) { return v.id === A.car; }); if (cv) Wd.removeVehicle(S, cv); A.car = null; storyNext(); } }
+      else if (st0.t === "enter") { if (pv && pv.id === A.car) storyNext(); }
+      else if (st0.t === "lose") { if (S.wanted.stars === 0 && !A.loseWait) A.loseWait = true; if (A.loseWait && S.wanted.stars === 0) { A.loseWait = false; storyNext(); } }
+      if (st0.t === "ko" && A.ped) { var tp = S.peds.find(function (p) { return p.id === A.ped; }); if (!tp) storyFail("hedef kayboldu"); }
+    }
+    function storyEvent(ev) {
+      var A = ui.story; if (!A) return; var st0 = STORY[A.i].steps[A.step]; if (!st0) return;
+      if (ev.type === "ko" && st0.t === "ko" && ev.ped === A.ped) { msg("💥 Selim yerde! Parayı al"); storyNext(); }
+      else if (ev.type === "pickup" && ev.kind === "para" && st0.t === "pickup") storyNext();
+      else if (ev.type === "gangKo" && st0.t === "gangko" && ev.gang === st0.gang) { A.kills = (A.kills || 0) + 1; msg("🎯 " + A.kills + " / " + st0.n); if (A.kills >= st0.n) storyNext(); }
+      else if (ev.type === "robbery" && st0.t === "rob" && ev.place && /banka/.test(ev.interior || "")) storyNext();
+      else if (ev.type === "busted") storyFail("yakalandın");
+      else if (ev.type === "wasted") storyFail("öldün");
+    }
+    function storyTarget() {
+      var A = ui.story; if (!A) return null; var st0 = STORY[A.i].steps[A.step]; if (!st0) return null;
+      if (st0.t === "ko" || (st0.t === "go" && st0.spawn === "selim" && A.ped)) { var p = S.peds.find(function (q) { return q.id === A.ped; }); if (p) return { x: p.x, z: p.z, color: "#ff3d6e" }; }
+      if (st0.t === "enter" || (st0.spawn === "car" && A.car)) { var c = S.vehicles.find(function (v) { return v.id === A.car; }); if (c) return { x: c.x, z: c.z, color: "#ff3d6e" }; }
+      if (st0.t === "pickup" && S.drops.length) { var d = S.drops[S.drops.length - 1]; return { x: d.x, z: d.z, color: "#2fbf71" }; }
+      if (st0.t === "rob") { var bk = W.places.find(function (q) { return q.interior === "banka"; }); return bk && { x: bk.x, z: bk.z, color: "#c9a66b" }; }
+      if (st0.at) { var q = storyPoint(st0.at); return q && { x: q.x, z: q.z, color: "#ffc43c" }; }
+      return null;
+    }
+    function storyPanel() {
+      var sd = story().done, h = '<div class="wlist">';
+      STORY.forEach(function (M, i) { var stt = i < sd ? "✅ tamam" : i === sd ? "sıradaki" : "🔒"; h += '<div class="witem' + (i === sd ? " hl" : "") + '"><div><b>' + (i + 1) + '. ' + esc(M.title) + '</b><span class="muted small">' + stt + ' · ödül ' + fmt(M.reward) + '</span></div>' + (i === sd && !ui.story ? '<button class="btn sm" data-wact="story" data-id="' + i + '">Başla</button>' : '') + '</div>'; });
+      h += '</div>'; if (sd < STORY.length && !ui.story) h += '<p>' + esc(STORY[sd].intro) + '</p>';
+      if (ui.story) h += '<div class="row"><button class="btn ghost danger" data-wact="story-quit">Görevi bırak</button></div>';
+      if (sd >= STORY.length) h += '<p>Rıza Baba: “Emekliyim artık, sen işleri yürüt.” 🎉</p>';
+      return h;
     }
     // ---------- Nezarethane ----------
     function goToJail(bail, hours) {
       var st = state(); st.jail = { bail: Math.round(bail), hours: hours }; bigText("YAKALANDIN", "#4f8cff", 2);
       setTimeout(function () {
         var pv = Wd.playerVehicle(S); if (pv) { pv.speed = 0; pv.vx = pv.vz = 0; if (!Wd.exitVehicle(W, S)) { S.player.mode = "foot"; S.player.vehicle = null; pv.driven = false; } }
-        var I = inv(); if (I.sopa) { I.sopa = 0; S.player.weapon = "yumruk"; toast("Sopana el konuldu", "warn"); }
+        loseWeapons("Silahlarına el konuldu");
         S.cops = []; S.vehicles.forEach(function (v) { v.copsOut = false; });
         enterJail();
       }, 1800);
@@ -291,7 +382,7 @@
       $("#wArea").textContent = view.room ? "İçeride · " + view.room.place.name : (ne && ne.d < ne.edge.w / 2 + 6 ? ne.edge.name + " · " : "") + area.name;
       if (ui.mini) ui.mini.style.visibility = view.room ? "hidden" : "";
       var stars = S.wanted.stars, se = $("#wStars"); se.innerHTML = stars ? '<span class="on">' + "★".repeat(stars) + '</span><span>' + "★".repeat(5 - stars) + '</span>' : ""; se.classList.toggle("flash", stars > 0 && !!S.wanted.searching); se.title = S.wanted.searching ? "Polis seni arıyor — gözden uzak kal" : "";
-      var hpEl = $("#wHp"); if (hpEl) { hpEl.style.width = Math.max(0, S.player.hp) + "%"; $("#wAr").style.width = (S.player.armor || 0) + "%"; $("#wAr").parentNode.style.display = S.player.armor > 0 ? "" : "none"; $("#wWeapon").textContent = S.player.weapon === "sopa" ? "🏏" : "👊"; hpEl.parentNode.classList.toggle("low", S.player.hp < 30); }
+      var hpEl = $("#wHp"); if (hpEl) { hpEl.style.width = Math.max(0, S.player.hp) + "%"; $("#wAr").style.width = (S.player.armor || 0) + "%"; $("#wAr").parentNode.style.display = S.player.armor > 0 ? "" : "none"; var WPc = Wd.WEAPONS[S.player.weapon] || Wd.WEAPONS.yumruk; $("#wWeapon").textContent = WPc.icon + (WPc.gun ? " " + ((S.player.ammo || {})[S.player.weapon] || 0) : ""); var atkB = document.querySelector('.wtouch [data-touch="attack"]'); if (atkB) atkB.textContent = WPc.gun ? "🔫" : "👊"; hpEl.parentNode.classList.toggle("low", S.player.hp < 30); }
       $("#wSpeed").hidden = !pv; if (!pv && ui.tmode && ui.tmode !== "car") { ui.tmode = "car"; var nb1 = document.querySelector('.wtouch [data-touch="nitro"]'), hb1 = document.querySelector('.wtouch [data-touch="hb"]'); if (nb1) { nb1.textContent = "N"; nb1.classList.remove("airbtn"); } if (hb1) { hb1.textContent = "El f."; hb1.style.visibility = ""; hb1.classList.remove("airbtn"); } } $("#wX").hidden = !!pv || view.footCam > 0;
       if (view.camChanged) { msg("🎥 " + view.camChanged); view.camChanged = null; }
       if (pv) {
@@ -323,6 +414,9 @@
         if (R2.mp && mh && mh.race) { var mi = mh.race.findIndex(function (r) { return r.me; }); rp = Object.assign({}, rp, { pos: mi + 1, n: mh.race.length }); }
         task = rp.countdown > 0 ? '<b class="big">' + Math.ceil(rp.countdown) + '</b><span>' + esc(R2.def.name) + '</span>' : '<b>' + rp.pos + ' / ' + rp.n + '</b><span>' + esc(R2.def.name) + (R2.def.laps > 1 ? ' · tur ' + rp.lap + '/' + rp.laps : '') + ' · nokta ' + rp.cp + '/' + rp.cps + '</span><span class="t">' + E.fmtTime(rp.t) + '</span>';
         if (cp) { var cpn = R2.cps[R2.cpNext + 1]; tgt = { x: cp.x, z: cp.z, y: cp.y, h: R2.rings ? Math.atan2(cp.z - (R2.cps[R2.cpNext - 1] || { z: pv ? pv.z : cp.z }).z, cp.x - (R2.cps[R2.cpNext - 1] || { x: pv ? pv.x : cp.x }).x) : undefined, ring: R2.rings ? R2.def.ringR : 0, color: cp === R2.cps[R2.cps.length - 1] ? "#2fbf71" : "#ff3d6e" }; }
+      } else if (ui.story) {
+        var SM = STORY[ui.story.i], sst = SM.steps[ui.story.step];
+        if (sst) { task = '<b>🎩 ' + esc(SM.title) + '</b><span>' + esc(sst.label) + (sst.t === "gangko" ? " · " + (ui.story.kills || 0) + "/" + sst.n : "") + '</span>'; tgt = storyTarget(); }
       } else if (S.mission) {
         var M = S.mission, stg = M.stages[M.stage], ses = M.session, left = M.targetTime - M.t;
         task = '<b>' + esc(ses ? ses.job.title : M.kind === "kargo" ? "Deniz kargosu" : M.kind === "kurtarma" ? "Deniz kurtarma" : "Görev") + '</b><span>' + esc(stg.label) + (M.stopT > 0 ? " · bekle " + Math.round(M.stopT / 1.2 * 100) + "%" : "") + '</span><span class="t' + (left < 0 ? " late" : "") + '">' + (left >= 0 ? "kalan " : "gecikme ") + E.fmtTime(Math.abs(left)) + '</span>';
@@ -362,6 +456,7 @@
       else if (place.type === "craft") h += craftPanel(place);
       else if (place.type === "home") h += homePanel(place);
       else if (place.type === "hospital") h += hospitalPanel();
+      else if (place.type === "story") h += storyPanel();
       if (place.type === "chop") h += chopPanel();
       if (place.id === "boya" && S.wanted.stars > 0) { var pvs = Wd.playerVehicle(S); h += pvs ? '<div class="witem hl"><div><b>🎨 Hızlı boya · izini kaybettir</b><span class="muted small">Aracı başka renge boyarlar, polis seni tanımaz. ' + S.wanted.stars + ' yıldız</span></div><button class="btn sm" data-wact="spray"' + (state().balance < 500 * S.wanted.stars ? " disabled" : "") + '>' + fmt(500 * S.wanted.stars) + '</button></div>' : '<p class="small bad">Aranıyorsun: izini kaybettirmek için bir araçla gel.</p>'; }
       if (place.id === "tuning" || place.id === "boya") h += '<div class="row"><button class="btn" data-wact="customs">🎨 Modifiye atölyesine gir</button></div><p class="muted small">Görünüş ve performans: boya, jant, body kit, neon, cam filmi, yükseklik, motor parçaları.</p>';
@@ -477,7 +572,7 @@
     }
     function robDone(pt) {
       var st = state(), c = crime(), r = pt.rob, cash = Math.round((r.cash[0] + Math.random() * (r.cash[1] - r.cash[0])) / 10) * 10;
-      ui.rob.done = true; st.balance += cash; c.robberies++; c.earned += cash; c.robbed[view.room.place.id] = dayKey();
+      ui.rob.done = true; st.balance += cash; c.robberies++; c.earned += cash; c.robbed[view.room.place.id] = dayKey(); storyEvent({ type: "robbery", place: view.room.place.id, interior: view.room.place.interior });
       Wd.addHeat(S, r.stars >= 3 ? 17 : 9, S.player.x, S.player.z);
       msg("💰 +" + fmt(cash) + " · alarm çaldı! " + "★".repeat(S.wanted.stars) + " Kaç!"); toast("Soygun: +" + fmt(cash) + " · polis yolda", "warn");
       view.room.frozen = false; api.save(); setTimeout(function () { ui.rob = null; }, 1500);
@@ -486,6 +581,9 @@
       var pt = view.room.nearestPoint(); if (!pt) return;
       if (pt.kind === "exit") { if (state().jail) return msg("🔒 Hücredesin! Kefalet öde ya da cezanı çek"); return exitRoom(); }
       if (pt.kind === "kefalet" || pt.kind === "bekle") return jailPanel(pt.kind);
+      if (pt.kind === "tezgah") return gunShopPanel();
+      if (pt.kind === "koltuk") return barberPanel();
+      if (pt.kind === "poligon") { var stp = state(); stp.aimSkill = stp.aimSkill || 0; return setPanel('<h2>🎯 Atış poligonu</h2><p>Nişancılık: <b>' + stp.aimSkill + ' / 5</b> — her seviye dağılmayı %10 azaltır.</p><div class="row"><button class="btn" data-wact="practice"' + (stp.aimSkill >= 5 || stp.balance < 250 || E.hoursLeft(stp) < 1 ? " disabled" : "") + '>Talim yap · ₺250 · 1 saat</button></div>'); }
       if (pt.kind === "masa") { var stm = state(); return setPanel('<h2>👮 Nöbetçi memur</h2>' + (S.wanted.stars > 0 ? '<p>“Aranıyorsun. Teslim olursan kefaletin yarıya iner.”</p><div class="row"><button class="btn" data-wact="surrender">🙌 Teslim ol</button></div>' : '<p>“Temiz görünüyorsun. Bir şey mi lazım?”</p>') + crimeSummary()); }
       if (pt.kind === "shop") return shopPanel();
       if (pt.kind === "order") return cafePanel();
@@ -621,6 +719,14 @@
       var a = b.dataset.wact, st = state(), pv = Wd.playerVehicle(S);
       switch (a) {
         case "close": closePanel(); break;
+        case "buy-gun": { var gw = b.dataset.id, Gp = Math.round(GUNS[gw].price * (view.room && view.room.place.id === "silahci_2" ? 0.9 : 1)); if (st.balance < Gp || inv()[gw] > 0) break; st.balance -= Gp; inv()[gw] = 1; ammo()[gw] = (ammo()[gw] || 0) + GUNS[gw].start; S.player.weapon = gw; toast(Wd.WEAPONS[gw].icon + " " + Wd.WEAPONS[gw].name + " alındı · elinde", "ok"); api.save(); gunShopPanel(); break; }
+        case "buy-ammo": { var aw = b.dataset.id, Ap = Math.round(GUNS[aw].ammo[1] * (view.room && view.room.place.id === "silahci_2" ? 0.9 : 1)); if (st.balance < Ap || !(inv()[aw] > 0)) break; st.balance -= Ap; ammo()[aw] = (ammo()[aw] || 0) + GUNS[aw].ammo[0]; api.save(); gunShopPanel(); break; }
+        case "practice": { if (st.balance < 250 || E.hoursLeft(st) < 1 || (st.aimSkill || 0) >= 5) break; st.balance -= 250; E.spendHours(st, 1); st.aimSkill = (st.aimSkill || 0) + 1; S.player.aimSkill = st.aimSkill; view.setHour(clockHour()); toast("🎯 Nişancılık " + st.aimSkill + "/5", "ok"); api.save(); roomInteract(); break; }
+        case "hair": applyLook({ style: b.dataset.id }, 120); break;
+        case "haircol": applyLook({ hair: b.dataset.id }, 80); break;
+        case "beard": { var o0 = st.outfit || {}, fb = (o0.face || 0) - ((o0.face || 0) % 5); applyLook({ face: fb + (b.dataset.id === "1" ? 4 : 0) }, 60); break; }
+        case "story": storyStart(+b.dataset.id); break;
+        case "story-quit": storyFail("bıraktın"); closePanel(); break;
         case "bail": { var J0 = st.jail; if (!J0 || st.balance < J0.bail) break; st.balance -= J0.bail; closePanel(); releaseJail("Kefalet ödendi (" + fmt(J0.bail) + ")"); break; }
         case "serve": { var J1 = st.jail; if (!J1) break; closePanel(); if (E.hoursLeft(st) >= J1.hours) { E.spendHours(st, J1.hours); view.setHour(clockHour()); } else { roamT = 0; api.act("gun", {}); view.setHour(clockHour()); } if (view.room) view.room.setDay(view.night || 0); releaseJail("Cezanı çektin"); break; }
         case "surrender": { var bl = Math.round((300 + S.wanted.stars * 450) / 2), hr = Math.max(1, S.wanted.stars); S.wanted.stars = 0; S.wanted.heat = 0; S.vehicles.forEach(function (q) { if (q.police && q.ai && q.ai.type !== "patrol") q.ai = { type: "despawn" }; }); S.cops = []; closePanel(); crime().busted++; st.jail = { bail: bl, hours: hr }; exitRoom(); enterJail(); break; }
@@ -826,6 +932,8 @@
       interact: function () { interact(); return !$("#wPanel").hidden; }, ui: function () { return { interactN: ui.interactN || 0, panelKind: ui.panelKind, phone: ui.phone }; },
       rentCraft: function (place, id) { panelPlace = W.places.find(function (q) { return q.id === place; }); openPlace(panelPlace); var b = document.querySelector('#wPanel [data-wact="rent-craft"][data-id="' + id + '"]'); if (b) b.click(); var v = Wd.playerVehicle(S); return v ? { kind: v.p.kind, craft: v.p.craft, x: v.x, z: v.z, y: v.y } : null; },
       fleet: function () { return fleet(); },
+      storyState: function () { return { active: ui.story ? { i: ui.story.i, step: ui.story.step, kills: ui.story.kills, ped: ui.story.ped, car: ui.story.car } : null, done: story().done }; },
+      storyStart: function (i) { storyStart(i); return !!ui.story; },
       facePed: function () { var pl = S.player, best = null, bd = 1e9; S.peds.forEach(function (p) { if (p.mode === "ko") return; var d = Math.hypot(p.x - pl.x, p.z - pl.z); if (d < bd) { bd = d; best = p; } }); if (!best) return null; pl.x = best.x - 1.0; pl.z = best.z; pl.yaw = 0; best.L = best.L; return { id: best.id, x: best.x, z: best.z }; },
       punch: function (n, follow) { var out = []; for (var i = 0; i < (n || 1); i++) { if (follow) { var tgt = S.peds.find(function (p) { return p.id === follow; }); if (tgt && tgt.mode !== "ko") { S.player.x = tgt.x - 1.0; S.player.z = tgt.z; S.player.yaw = 0; } } for (var k = 0; k < 30; k++) { var evs = Wd.stepSession(W, S, { attack: k === 0 }, 1 / 60, pool); evs.forEach(handleEvent); out = out.concat(evs.map(function (e) { return e.type; })); } } return out; },
       hurt: function (d) { S.ctx.events = []; Wd.hurtPlayer(S, d, "test"); var ev = S.ctx.events.slice(); ev.forEach(handleEvent); return S.player.hp; },

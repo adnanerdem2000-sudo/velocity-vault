@@ -22,7 +22,7 @@
     this.type = type; this.opts = opts; this.scene = new T.Scene(); this.colliders = []; this.points = []; this.npcs = []; this.time = 0;
     this.camera = new T.PerspectiveCamera(70, 16 / 9, 0.05, 120); this.scene.add(this.camera);
     this.r = rng((opts.seed || 1) * 977 + type.length);
-    var S = { market: [15, 11], kafe: [13, 10], giyim: [13, 10], banka: [17, 13], isyeri: [19, 14], karakol: [20, 15] }[type] || [12, 10]; this.W = S[0]; this.D = S[1]; this.H = 3.4;
+    var S = { market: [15, 11], kafe: [13, 10], giyim: [13, 10], banka: [17, 13], isyeri: [19, 14], karakol: [20, 15], silahci: [16, 12], berber: [14, 10] }[type] || [12, 10]; this.W = S[0]; this.D = S[1]; this.H = 3.4;
     if (type === "ev") { var HT = HOME_TIERS[opts.home] || HOME_TIERS.daire; this.W = HT.W; this.D = HT.D; this.H = HT.H; }
     this.build();
     this.player = { x: 0, z: this.D / 2 - 1.4, yaw: -Math.PI / 2, pitch: -0.05, vx: 0, vz: 0 };
@@ -139,6 +139,8 @@
       this.sign("BANKA", "#c9a66b");
     }
     else if (t === "karakol") this.buildStation(!!this.opts.jailed);
+    else if (t === "silahci") this.buildGunShop();
+    else if (t === "berber") this.buildBarber();
     else if (t === "ev") this.buildHome(this.opts.home || "daire", !!this.opts.owned, this.opts.name);
     else if (t === "isyeri") this.buildWork(this.opts.career || "tamir", this.opts.employer || "ATÖLYE", this.opts.color || "#ffc43c");
     this.point("exit", 0, this.D / 2 - 0.6, 1.3, "E · Dışarı çık");
@@ -409,6 +411,65 @@
     if (instant && this.cellDoor) this.cellDoor.position.x = 1.6;
     this.points = this.points.filter(function (q) { return q.kind !== "kefalet" && q.kind !== "bekle"; });
   };
+  // ---- SİLAH DÜKKÂNI: vitrinli tezgâh, duvar rafları, mühimmat sandıkları, arka tarafta atış poligonu ----
+  function gunMesh(kind, mat) { var g = new T.Group(), dark = mat || M("#2a2d33", 0.4, 0.6), wood = M("#6b4a2f", 0.6);
+    if (kind === "tabanca") { var b = new T.Mesh(new T.BoxGeometry(0.22, 0.05, 0.04), dark); g.add(b); var gr = new T.Mesh(new T.BoxGeometry(0.05, 0.11, 0.035), dark); gr.position.set(-0.07, -0.06, 0); gr.rotation.z = 0.2; g.add(gr); }
+    else if (kind === "pompali") { var b2 = new T.Mesh(new T.CylinderGeometry(0.018, 0.018, 0.75, 8), dark); b2.rotation.z = Math.PI / 2; g.add(b2); var st = new T.Mesh(new T.BoxGeometry(0.32, 0.07, 0.04), wood); st.position.set(-0.45, -0.02, 0); g.add(st); var pm = new T.Mesh(new T.BoxGeometry(0.16, 0.045, 0.045), wood); pm.position.set(0.1, -0.035, 0); g.add(pm); }
+    else { var b3 = new T.Mesh(new T.BoxGeometry(0.38, 0.07, 0.05), dark); g.add(b3); var mg = new T.Mesh(new T.BoxGeometry(0.04, 0.16, 0.035), dark); mg.position.set(0.02, -0.1, 0); g.add(mg); var bb = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 0.16, 6), dark); bb.rotation.z = Math.PI / 2; bb.position.x = 0.26; g.add(bb); }
+    return g; }
+  Room.prototype.buildGunShop = function () {
+    var W = this.W, D = this.D, H = this.H, sc = this.scene, self = this;
+    this.shell(tiles("gs", "#3a3d44", "#2f3238", 2), "#c9c2b4", "#c8102e");
+    var wood = M("#3a2a1d", 0.6), glassM = new T.MeshStandardMaterial({ color: 0xcfe3f2, transparent: true, opacity: 0.25, roughness: 0.05 });
+    // vitrinli tezgâh
+    this.box(6, 0.95, 0.9, wood, -1, 0, 0.6, true); var gl = new T.Mesh(new T.BoxGeometry(6, 0.35, 0.9), glassM); gl.position.set(-1, 1.12, 0.6); sc.add(gl);
+    ["tabanca", "tabanca", "makineli", "tabanca", "pompali"].forEach(function (k, i) { var gm = gunMesh(k); gm.position.set(-3.4 + i * 1.2, 1.0, 0.6); gm.rotation.y = 0.3; sc.add(gm); });
+    // duvar rafı (silahlar)
+    var board = new T.Mesh(new T.PlaneGeometry(8, 2.2), M("#5a3a24", 0.8)); board.position.set(-1, 1.9, -D / 2 + 0.05); sc.add(board);
+    for (var r = 0; r < 3; r++) for (var c = 0; c < 4; c++) { var k = ["pompali", "makineli", "pompali", "makineli"][(r + c) % 4]; var gm2 = gunMesh(k); gm2.position.set(-4 + c * 2, 1.2 + r * 0.6, -D / 2 + 0.12); sc.add(gm2); }
+    // mühimmat sandıkları
+    for (var a = 0; a < 6; a++) { this.box(0.6, 0.4, 0.4, M(a % 2 ? "#4a5a2a" : "#5c6a3a", 0.8), W / 2 - 1.4, (a % 3) * 0.42, -D / 2 + 1 + Math.floor(a / 3) * 0.5, a % 3 === 0); }
+    var sgn = new T.Mesh(new T.PlaneGeometry(2.4, 0.5), new T.MeshBasicMaterial({ map: ctex("ammo", 256, 54, function (ctx, w, h) { ctx.fillStyle = "#f2c230"; ctx.fillRect(0, 0, w, h); ctx.fillStyle = "#15171a"; ctx.font = "700 30px sans-serif"; ctx.fillText("MÜHİMMAT", 40, 38); }) })); sgn.position.set(W / 2 - 0.05, 2.2, -D / 2 + 1.3); sgn.rotation.y = -Math.PI / 2; sc.add(sgn);
+    // atış poligonu: sol arka, şeritler ve kağıt hedefler
+    var lane = new T.Mesh(new T.PlaneGeometry(3.2, D - 3), M("#2a2d33", 0.9)); lane.rotation.x = -Math.PI / 2; lane.position.set(-W / 2 + 1.8, 0.012, -0.5); sc.add(lane);
+    this.box(0.12, 1.2, D - 4, M("#9aa3ad", 0.4, 0.5), -W / 2 + 3.4, 0, -0.8, true);
+    var tgT = ctex("target", 128, 192, function (ctx, w, h) { ctx.fillStyle = "#f4efe6"; ctx.fillRect(0, 0, w, h); ctx.fillStyle = "#15171a"; ctx.beginPath(); ctx.arc(w / 2, 50, 26, 0, 7); ctx.fill(); ctx.fillRect(w / 2 - 38, 80, 76, 100); ctx.strokeStyle = "#f4efe6"; ctx.lineWidth = 3; [16, 32, 48].forEach(function (rr) { ctx.beginPath(); ctx.arc(w / 2, 120, rr, 0, 7); ctx.stroke(); }); });
+    [0, 1].forEach(function (i) { var t = new T.Mesh(new T.PlaneGeometry(0.7, 1.05), new T.MeshBasicMaterial({ map: tgT })); t.position.set(-W / 2 + 1.0 + i * 1.5, 1.5, -D / 2 + 0.6); sc.add(t); });
+    this.box(3.2, 1.0, 0.4, M("#5c6670", 0.6), -W / 2 + 1.8, 0, D / 2 - 3.2, true);
+    this.clerk = this.person({ jacket: "#4a5a2a", sleeves: true, top: "#2a2d33", bottom: "#3a3d44", style: "cap", capColor: "#4a5a2a", bag: false }, -1, -0.4, 0, "idle");
+    this.cashier = this.clerk;
+    this.point("tezgah", -1, 1.9, 1.6, "E · Silah ve mermi satın al");
+    this.point("poligon", -W / 2 + 1.8, D / 2 - 4.0, 1.4, "E · Atış talimi");
+    this.sign("SİLAH & MÜHİMMAT", "#c8102e");
+  };
+  // ---- BERBER: koltuklar, aynalar, lavabolar, dönen berber direği ----
+  Room.prototype.buildBarber = function () {
+    var W = this.W, D = this.D, H = this.H, sc = this.scene, self = this;
+    this.shell(tiles("bb", "#f4f4f2", "#15171a", 8), "#e9e6df", "#c8102e");
+    var chrome = M("#c9ccd1", 0.2, 0.9), leather = M("#8c1a1a", 0.5), mirM = new T.MeshStandardMaterial({ color: 0xdde6ee, metalness: 0.95, roughness: 0.05 });
+    for (var i = 0; i < 3; i++) {
+      var x = -W / 2 + 2.6 + i * 3.2, g = new T.Group();
+      var base = new T.Mesh(new T.CylinderGeometry(0.3, 0.38, 0.3, 14), chrome); base.position.y = 0.15; g.add(base);
+      var stem = new T.Mesh(new T.CylinderGeometry(0.07, 0.07, 0.25, 8), chrome); stem.position.y = 0.42; g.add(stem);
+      var seat = new T.Mesh(new T.BoxGeometry(0.62, 0.16, 0.6), leather); seat.position.y = 0.6; g.add(seat);
+      var back = new T.Mesh(new T.BoxGeometry(0.62, 0.75, 0.12), leather); back.position.set(0, 1.0, -0.28); g.add(back);
+      var head = new T.Mesh(new T.BoxGeometry(0.3, 0.18, 0.1), leather); head.position.set(0, 1.47, -0.3); g.add(head);
+      [-1, 1].forEach(function (s) { var arm = new T.Mesh(new T.BoxGeometry(0.08, 0.06, 0.5), chrome); arm.position.set(s * 0.33, 0.85, 0); g.add(arm); });
+      g.position.set(x, 0, -D / 2 + 1.6); sc.add(g); this.colliders.push({ x: x, z: -D / 2 + 1.6, hx: 0.4, hz: 0.4 });
+      var mir = new T.Mesh(new T.PlaneGeometry(1.2, 1.4), mirM); mir.position.set(x, 1.8, -D / 2 + 0.04); sc.add(mir);
+      this.box(1.4, 0.06, 0.4, M("#e9e6df", 0.3), x, 1.0, -D / 2 + 0.25);
+      for (var b = 0; b < 3; b++) { var bt = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 0.18, 8), M(["#2bb5a0", "#f2c230", "#1d4ed8"][b], 0.3)); bt.position.set(x - 0.4 + b * 0.2, 1.12, -D / 2 + 0.25); sc.add(bt); }
+    }
+    this.barber = this.person({ jacket: "#f4f4f2", sleeves: true, top: "#15171a", bottom: "#15171a", style: "short", bag: false }, -W / 2 + 3.4, -D / 2 + 2.3, Math.PI, "idle");
+    this.cashier = this.barber;
+    this.person({ jacket: "#2b6cd6", sleeves: true, style: "curly", bag: false }, -W / 2 + 5.8, -D / 2 + 1.6, 0, "sit");
+    // bekleme koltuğu ve direk
+    this.box(3, 0.45, 0.6, M("#2a2d33", 0.6), W / 2 - 2, 0, D / 2 - 2.5, true);
+    var pole = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 1.4, 16), new T.MeshBasicMaterial({ map: ctex("pole", 64, 128, function (ctx, w, h) { ctx.fillStyle = "#f4f4f2"; ctx.fillRect(0, 0, w, h); for (var k = -4; k < 8; k++) { ctx.fillStyle = k % 2 ? "#c8102e" : "#1d4ed8"; ctx.beginPath(); ctx.moveTo(0, k * 24); ctx.lineTo(w, k * 24 + 40); ctx.lineTo(w, k * 24 + 52); ctx.lineTo(0, k * 24 + 12); ctx.fill(); } }) }));
+    pole.material.map.wrapS = pole.material.map.wrapT = T.RepeatWrapping; pole.material.map.needsUpdate = true; pole.position.set(W / 2 - 0.4, 1.8, D / 2 - 1.2); sc.add(pole); this.pole = pole;
+    this.point("koltuk", -W / 2 + 2.6 + 3.2, -D / 2 + 2.7, 1.5, "E · Berber koltuğuna otur");
+    this.sign("BERBER", "#c8102e");
+  };
   Room.prototype.counter = function (x, z, len, alongZ) {
     var wood = M("#5c6670", 0.6), top = M("#e9e6df", 0.3);
     if (alongZ) { this.box(0.9, 1.0, len, wood, x, 0, z, true); this.box(1.05, 0.05, len + 0.1, top, x, 1.0, z); }
@@ -453,6 +514,7 @@
     });
     if (this.scared > 0) this.scared -= dt;
     if (this.cellDoor && this.cellOpen && this.doorSlide < 1.6) { this.doorSlide = Math.min(1.6, this.doorSlide + dt * 1.2); this.cellDoor.position.x = this.doorSlide; }
+    if (this.pole) this.pole.material.map.offset.y = (this.time * 0.3) % 1;
     if (this.fire) { var fs = 0.85 + Math.sin(this.time * 17) * 0.1 + Math.sin(this.time * 7.3) * 0.08; this.fire.scale.set(fs, 0.9 + Math.sin(this.time * 11) * 0.15, fs); }
     // oyuncu karakteri
     if (this.playerRig) {
@@ -486,5 +548,5 @@
   Room.prototype.dispose = function () {
     this.scene.traverse(function (o) { if (o.geometry && !o.geometry.parameters) o.geometry.dispose(); });
   };
-  root.VVInteriors = { Room: Room, TYPES: ["market", "kafe", "giyim", "banka", "isyeri", "ev", "karakol"], HOME_TIERS: HOME_TIERS };
+  root.VVInteriors = { Room: Room, TYPES: ["market", "kafe", "giyim", "banka", "isyeri", "ev", "karakol", "silahci", "berber"], gunMesh: gunMesh, HOME_TIERS: HOME_TIERS };
 })(typeof self !== "undefined" ? self : this);

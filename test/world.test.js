@@ -371,6 +371,46 @@ test("dövüş: yumrukla yaya yere serilir, para düşürür, çevredekiler kaç
   const ev3 = stepN(S3, 1, () => ({})); assert.ok(ev3.some(e => e.type === "wasted") && S3.player.hp === 0, "araç çarptı, öldün");
 });
 
+test("silahlar: tabanca mermi harcar, isabetle yere serer; duvar arkasına geçmez; mermisiz tık; pompalı saçma atar", () => {
+  const S = Wd.createSession(W, { traffic: 0, peds: 0, x: 0, z: 0 }); const pl = S.player;
+  const r = W.roads.find(x => x.kind === "avenue") || W.roads[0];
+  pl.x = 0; pl.z = 2; pl.yaw = 0; pl.weapon = "tabanca"; pl.ammo = { tabanca: 6 };
+  const t = Wd.spawnStoryPed(S, 12, 2, { brave: false, hp: 60 });
+  let ev = []; for (let i = 0; i < 60 * 3; i++) { ev = ev.concat(Wd.stepSession(W, S, { attack: true }, 1 / 60, pool)); pl.x = 0; pl.z = 2; pl.yaw = 0; t.x = 12; t.z = 2; }
+  assert.ok(ev.some(e => e.type === "shot") && ev.some(e => e.type === "ko" && e.ped === t.id) && pl.ammo.tabanca < 6, "vurdu, serdi");
+  pl.ammo.tabanca = 0; const e2 = Wd.stepSession(W, S, { attack: true }, 1 / 60, pool).concat(Wd.stepSession(W, S, {}, 1 / 60, pool));
+  assert.ok(stepN(S, 0.5, () => ({ attack: true })).some(e => e.type === "noAmmo"), "mermi yok");
+  const b = W.buildings.find(q => q.kind === "tower");
+  pl.x = b.x - b.w / 2 - 3; pl.z = b.z; pl.yaw = 0; pl.ammo.tabanca = 3; const t2 = Wd.spawnStoryPed(S, b.x + b.w / 2 + 3, b.z, { brave: false });
+  stepN(S, 1.5, () => ({ attack: true })); assert.strictEqual(t2.hp, 140, "bina mermiyi durdurur");
+  pl.x = 0; pl.z = 2; pl.atkT = 0; pl.weapon = "pompali"; pl.ammo.pompali = 1; const ev3 = Wd.stepSession(W, S, { attack: true }, 1 / 60, pool);
+  assert.strictEqual(ev3.filter(e => e.type === "shot").length, 6, "6 saçma");
+});
+test("çeteler: bölgede gruplar belirir, saldırınca düşmanlaşıp saldırır, 10 kişiyi yere serince bölge senin", () => {
+  const g = W.gangs.find(x => x.id === "kartal"), cx = (g.area.x0 + g.area.x1) / 2, cz = (g.area.z0 + g.area.z1) / 2;
+  const nd = W.nodes.filter(n => n.x > g.area.x0 + 40 && n.x < g.area.x1 - 40 && n.z > g.area.z0 + 40 && n.z < g.area.z1 - 40)[0];
+  const S = Wd.createSession(W, { traffic: 0, peds: 0, x: nd.x, z: nd.z }); assert.strictEqual(Wd.gangAt(W, S, nd.x, nd.z).id, "kartal");
+  stepN(S, 15, () => ({})); assert.ok(S.gang.length >= 3, "üyeler: " + S.gang.length);
+  const pl = S.player, hp0 = pl.hp; pl.weapon = "makineli"; pl.ammo = { makineli: 400 }; pl.armor = 0;
+  let taken = null, kos = 0;
+  for (let i = 0; i < 60 * 90 && !taken; i++) {
+    const tgt = S.gang.filter(m => !m.ko && m.mode !== "flee").sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0];
+    if (tgt) { pl.yaw = Math.atan2(tgt.z - pl.z, tgt.x - pl.x); if (Math.hypot(tgt.x - pl.x, tgt.z - pl.z) > 20) { pl.x = tgt.x - Math.cos(pl.yaw) * 6; pl.z = tgt.z - Math.sin(pl.yaw) * 6; } }
+    pl.hp = Math.max(pl.hp, 60);
+    const ev = Wd.stepSession(W, S, { fire: true }, 1 / 60, pool); kos += ev.filter(e => e.type === "gangKo").length; taken = ev.find(e => e.type === "turfTaken");
+    if (ev.some(e => e.type === "playerHurt" && e.src === "gang")) S.hurtByGang = true;
+  }
+  assert.ok(S.hurtByGang, "çete karşılık verdi");
+  assert.ok(taken && taken.gang === "kartal" && S.turf.kartal && kos >= 10, "bölge alındı: " + kos);
+  assert.ok(!Wd.gangAt(W, S, nd.x, nd.z), "artık çete bölgesi değil");
+});
+test("3+ yıldızda yaya polis ateş eder", () => {
+  const S = Wd.createSession(W, { traffic: 0, peds: 0, x: 0, z: 200 }); S.policeModel = pool[0];
+  Wd.addHeat(S, 17, 0, 200); S.cops.push({ id: 999, car: -1, x: 14, z: 200, h: Math.PI, vx: 0, vz: 0, mode: "chase", t: 0, speed: 0.001, hp: 150 });
+  const ev = stepN(S, 8, () => ({})); S.player.x = 0; S.player.z = 200;
+  assert.ok(ev.some(e => e.type === "shot" && e.by === "cop"), "polis ateş etti");
+});
+
 console.log(results.map(r => r[0].padEnd(5) + " " + r[1]).join("\n"));
 const fails = results.filter(r => r[0] === "FAIL").length;
 console.log("\n" + (results.length - fails) + " geçti, " + fails + " başarısız");

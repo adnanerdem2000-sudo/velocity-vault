@@ -122,6 +122,7 @@
   Character.prototype.setWeapon = function (w) {
     if (this.weapon === w) return; this.weapon = w; var hand = this.arms[1].hand;
     if (this.batMesh) { hand.remove(this.batMesh); this.batMesh = null; }
+    if ((w === "tabanca" || w === "pompali" || w === "makineli") && root.VVInteriors && root.VVInteriors.gunMesh) { var gm = root.VVInteriors.gunMesh(w); gm.rotation.z = -Math.PI / 2; gm.rotation.y = Math.PI / 2; gm.position.set(0, -0.06, 0.03); if (w !== "tabanca") gm.position.y = -0.12; hand.add(gm); this.batMesh = gm; }
     if (w === "sopa") { var g = geo(), b = new T.Group(); var wood = new T.Mesh(g.bat, mat("#c9a66b", 0.55)); wood.rotation.x = Math.PI; wood.position.y = 0.06; b.add(wood); var gr = new T.Mesh(g.batGrip, mat("#15171a", 0.6)); gr.position.y = 0.05; b.add(gr); b.rotation.x = Math.PI / 2 + 0.2; hand.add(b); this.batMesh = b; }
   };
   // speed: m/sn yer hızı; opts: { fallen: 0..1, fallDir, wave: bool, sit, guard, punch (0..1), punchKind: jab|hook|kick|bat, hit }
@@ -160,6 +161,12 @@
       else if (kind === "hook") { A[0].sh.rotation.x = -1.4; A[0].sh.rotation.z = -0.25 - ext * 0.9; A[0].el.rotation.x = -1.4; this.spine.rotation.y = ext * 0.6; }
       else if (kind === "kick") { Lg[1].hp.rotation.x = -ext * 1.5; Lg[1].kn.rotation.x = 0.3 * (1 - ext); this.spine.rotation.x = -ext * 0.25; }
       else if (kind === "bat") { var sw2 = pr < 0.35 ? -pr / 0.35 : -1 + (pr - 0.35) / 0.65 * 2.2; A[1].sh.rotation.x = -1.6; A[1].sh.rotation.z = -0.4 + sw2 * 1.1; A[0].sh.rotation.x = -1.4; A[0].sh.rotation.z = 0.2 + sw2 * 0.8; this.spine.rotation.y = sw2 * 0.8; }
+    }
+    if (opts.aim) { // nişan: sağ kol ileri; uzun silahta sol kol destek; geri tepme
+      var rc = opts.recoil || 0, two = opts.twoHand;
+      A[1].sh.rotation.x = -1.5 + rc * 0.25; A[1].sh.rotation.z = -0.05; A[1].el.rotation.x = -0.05 - rc * 0.3;
+      if (two) { A[0].sh.rotation.x = -1.35; A[0].sh.rotation.z = -0.45; A[0].el.rotation.x = -0.6; }
+      this.spine.rotation.y = two ? 0.25 : 0.1;
     }
     if (opts.hit > 0) { this.spine.rotation.x = -opts.hit * 0.5; this.head.rotation.x = -opts.hit * 0.4; } else this.head.rotation.x = 0;
     // düşme (yaya çarpması): gövde yana devrilir

@@ -142,6 +142,11 @@
     if (st.siren) this.siren.frequency.setTargetAtTime(650 + Math.sin(t * 3) * 250, t, 0.05);
     this.hg.gain.setTargetAtTime(this.on && st.horn ? 0.05 : 0, t, 0.02);
   };
+  Audio.prototype.shot = function (w, dist) {
+    if (!this.ctx || !this.on) return; var C = this.ctx, s = C.createBufferSource(), g = C.createGain(), f = C.createBiquadFilter();
+    s.buffer = this.noiseBuf; f.type = "lowpass"; f.frequency.value = w === "pompali" ? 900 : w === "makineli" ? 2400 : 1800; var vol = clamp(0.5 - dist / 300, 0.04, 0.5) * (w === "pompali" ? 1.3 : 1);
+    g.gain.value = vol; g.gain.setTargetAtTime(0, C.currentTime + 0.01, w === "pompali" ? 0.09 : 0.04); s.connect(f).connect(g).connect(C.destination); s.start(); s.stop(C.currentTime + 0.35);
+  };
   Audio.prototype.crash = function (mag) {
     if (!this.ctx || !this.on) return; var C = this.ctx, s = C.createBufferSource(), g = C.createGain(), f = C.createBiquadFilter();
     s.buffer = this.noiseBuf; f.type = "lowpass"; f.frequency.value = 600 + mag * 60; g.gain.value = clamp(mag / 25, 0.05, 0.5);
@@ -491,7 +496,7 @@
   WorldView.prototype.buildPlaces = function () {
     var sc = this.scene, self = this; this.placeObjs = [];
     this.W.places.forEach(function (p) {
-      if (p.type === "interior" || p.type === "home" || p.type === "hospital") return self.buildDoor(p);
+      if (p.type === "interior" || p.type === "home" || p.type === "hospital" || p.type === "story") return self.buildDoor(p);
       var g = new T.Group(), col = new T.Color(p.color || "#ffc43c");
       var ring = new T.Mesh(new T.RingGeometry((p.radius || 4.5) - 0.5, p.radius || 4.5, 40), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, side: T.DoubleSide, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.2; g.add(ring);
@@ -662,6 +667,18 @@
     });
     Object.keys(this.pickObjs).forEach(function (id) { if (!seen[id]) { sc.remove(self.pickObjs[id]); delete self.pickObjs[id]; } });
   };
+  WorldView.prototype.syncGang = function (dt) {
+    var S = this.S, sc = this.scene, self = this, seen = {}; this.gangRigs = this.gangRigs || {}; if (!root.VVPeople) return;
+    var GC = {}; (this.W.gangs || []).forEach(function (g) { GC[g.id] = g.color; });
+    (S.gang || []).forEach(function (m) {
+      seen[m.id] = true; var r = self.gangRigs[m.id];
+      if (!r) { var col = GC[m.gang] || "#c8102e"; r = self.gangRigs[m.id] = new root.VVPeople.Character(root.VVPeople.randomLook(m.id * 31 + 7, { jacket: m.look < 0.5 ? col : "#15171a", top: col, sleeves: m.look > 0.3, bottom: "#1b1d22", style: m.look < 0.6 ? "cap" : "beanie", capColor: col, bag: false, skirt: false, build: 1.06 })); sc.add(r.root); if (m.armed) r.setWeapon("tabanca"); }
+      r.root.position.set(m.x, 0.02 + (Wd.surfaceAt(self.W, m.x, m.z) === "pave" ? 0.14 : 0), m.z); r.root.rotation.y = -(m.h || 0) + Math.PI / 2;
+      r.animate(dt, m.ko ? 0 : m.spd || 0, { fallen: m.ko ? 1 : 0, hit: m.hitT > 0 ? m.hitT / 0.4 : 0, aim: m.aimT > 0 && !m.ko, guard: m.mode === "fight" && !m.armed && !m.ko, punch: m.punchT > 0 ? 1 - m.punchT / 0.35 : 0, punchKind: "jab" });
+    });
+    Object.keys(this.gangRigs).forEach(function (id) { if (!seen[id]) { sc.remove(self.gangRigs[id].root); delete self.gangRigs[id]; } });
+  };
+  WorldView.prototype.syncTracers = function (dt) { var sc = this.scene; this.tracers = (this.tracers || []).filter(function (t) { t.life -= dt; t.line.material.opacity = Math.max(0, t.life / 0.09); if (t.life <= 0) { sc.remove(t.line); t.line.geometry.dispose(); return false; } return true; }); };
   WorldView.prototype.syncCops = function (dt) {
     var S = this.S, sc = this.scene, self = this, seen = {}; this.copRigs = this.copRigs || {};
     if (!root.VVPeople) return;
@@ -671,7 +688,8 @@
         var badge = new T.Mesh(new T.BoxGeometry(0.09, 0.06, 0.02), new T.MeshStandardMaterial({ color: 0xf2c230, metalness: 0.8, roughness: 0.3 })); badge.position.set(0.08, 1.32, 0.16); r.root.add(badge); sc.add(r.root); }
       r.root.position.set(c.x, 0.02 + (Wd.surfaceAt(self.W, c.x, c.z) === "pave" ? 0.14 : 0), c.z); r.root.rotation.y = -c.h + Math.PI / 2;
       if (c.ko) r.root.rotation.y = -(c.h || 0) + Math.PI / 2;
-      r.animate(dt, c.ko ? 0 : c.spd || 0, { fallen: c.ko ? 1 : 0, hit: c.hitT > 0 ? c.hitT / 0.4 : 0 });
+      r.setWeapon(S.wanted.stars >= 3 && !c.ko ? "tabanca" : null);
+      r.animate(dt, c.ko ? 0 : c.spd || 0, { fallen: c.ko ? 1 : 0, hit: c.hitT > 0 ? c.hitT / 0.4 : 0, aim: c.aimT > 0 && !c.ko });
     });
     Object.keys(this.copRigs).forEach(function (id) { if (!seen[id]) { sc.remove(self.copRigs[id].root); delete self.copRigs[id]; } });
   };
@@ -729,6 +747,15 @@
   WorldView.prototype.handleEvents = function (evs) {
     var S = this.S, pv = Wd.playerVehicle(S), self = this;
     evs.forEach(function (ev) {
+      if (ev.type === "shot") {
+        var geo = new T.BufferGeometry().setFromPoints([new T.Vector3(ev.x0, 1.38, ev.z0), new T.Vector3(ev.x1, ev.hit ? 1.25 : 1.1, ev.z1)]);
+        var line = new T.Line(geo, new T.LineBasicMaterial({ color: ev.by === "player" ? 0xffe9a0 : 0xffb070, transparent: true, opacity: 1, blending: T.AdditiveBlending, depthWrite: false }));
+        self.scene.add(line); self.tracers = (self.tracers || []).concat([{ line: line, life: 0.09 }]);
+        self.spawnFx(ev.x0, 1.38, ev.z0, { color: 0xffd060, size: 0.35, up: 0.2, spread: 0.6, life: 0.06, gravity: 0, additive: true });
+        if (!ev.hit) self.spawnFx(ev.x1, 0.3, ev.z1, { color: 0xbdb5a5, size: 0.25, up: 1.2, spread: 1.2, life: 0.4, gravity: -5 });
+        var dcam = Math.hypot(ev.x0 - self.camera.position.x, ev.z0 - self.camera.position.z); if (dcam < 140) self.audio.shot(ev.w || "tabanca", dcam);
+      }
+      if (ev.type === "bulletCar") { for (var bk = 0; bk < 4; bk++) self.spawnFx(ev.x, 0.9, ev.z, { color: 0xfff1a0, size: 0.12, up: 2, spread: 3, life: 0.25, gravity: -9, additive: true }); }
       if (ev.type === "hit") { for (var hk = 0; hk < 8; hk++) self.spawnFx(ev.x, 1.4, ev.z, { color: hk % 2 ? 0xffffff : 0xffd24a, size: 0.25, up: 2, spread: 3, life: 0.35, gravity: -6, additive: true }); self.shake = Math.max(self.shake || 0, 0.15); }
       if (ev.type === "ko") { for (var kk = 0; kk < 6; kk++) self.spawnFx(ev.x, 1.8, ev.z, { color: 0xffe14a, size: 0.35, up: 1.2, spread: 1.2, life: 1.2, gravity: -1, additive: true }); }
       if ((ev.type === "crash" || ev.type === "wall") && ev.x !== undefined && ev.mag > 1.5) {
@@ -782,10 +809,11 @@
     this.onBlur = function () { self.keys = {}; self.pressed = {}; }; root.addEventListener("blur", this.onBlur);
     this.onMouse = function (e) { if (document.pointerLockElement === c) { self.look(e.movementX || 0, e.movementY || 0); } };
     document.addEventListener("mousemove", this.onMouse);
+    this.onMouseUp = function (e) { if (e.button === 0) self.mouseDown = false; }; document.addEventListener("mouseup", this.onMouseUp);
     this.drag = null;
     c.addEventListener("pointerdown", function (e) {
       self.audio.init();
-      if (e.pointerType === "mouse") { if (document.pointerLockElement !== c && c.requestPointerLock) { try { c.requestPointerLock(); } catch (er) {} } else if (e.button === 0) self.pressed.attack = true; return; }
+      if (e.pointerType === "mouse") { if (document.pointerLockElement !== c && c.requestPointerLock) { try { c.requestPointerLock(); } catch (er) {} } else if (e.button === 0) { self.pressed.attack = true; self.mouseDown = true; } return; }
       self.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { c.setPointerCapture(e.pointerId); } catch (_) {}
     });
     c.addEventListener("pointermove", function (e) { if (self.drag && e.pointerId === self.drag.id) { self.look((e.clientX - self.drag.x) * 1.6, (e.clientY - self.drag.y) * 1.6); self.drag.x = e.clientX; self.drag.y = e.clientY; } });
@@ -810,6 +838,7 @@
     inp.useCar = this.consume("f") || this.consume("useCar");
     inp.interact = this.consume("e") || this.consume("interact");
     inp.attack = this.consume("attack") || this.consume("j");
+    inp.fire = !!(this.mouseDown || t.attack || k.j);
     inp.switchWeapon = pl.mode === "foot" && (this.consume("q") || this.consume("weapon"));
     var cPress = this.consume("c") || this.consume("cam2"), vPress = this.consume("v") || this.consume("camera");
     if (cPress || vPress) {
@@ -892,12 +921,15 @@
     }
     var r = this.playerRig, sp = Math.hypot(pl.vx, pl.vz);
     r.root.visible = visible; if (!visible) return;
-    if (sp > 0.4) { var want = Math.atan2(pl.vz, pl.vx), d = want - this.playerFace; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; this.playerFace += d * Math.min(1, dt * 10); }
+    var aimingNow = pl.aimT > 0 || pl.swingT > 0;
+    if (aimingNow) { var dA = pl.yaw - this.playerFace; while (dA > Math.PI) dA -= Math.PI * 2; while (dA < -Math.PI) dA += Math.PI * 2; this.playerFace += dA * Math.min(1, dt * 18); }
+    else if (sp > 0.4) { var want = Math.atan2(pl.vz, pl.vx), d = want - this.playerFace; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; this.playerFace += d * Math.min(1, dt * 10); }
     r.root.position.set(pl.x, 0.02 + (this.W && Wd.surfaceAt(this.W, pl.x, pl.z) === "pave" ? 0.14 : 0), pl.z); r.root.rotation.y = -this.playerFace + Math.PI / 2;
-    r.setWeapon(pl.weapon === "sopa" ? "sopa" : null);
+    r.setWeapon(pl.weapon && pl.weapon !== "yumruk" ? pl.weapon : null);
+    var isGun = pl.weapon === "tabanca" || pl.weapon === "pompali" || pl.weapon === "makineli";
     if (pl.swingT > 0) this.lastAtkTime = this.time;
     var fighting = this.time - (this.lastAtkTime === undefined ? -99 : this.lastAtkTime) < 2.5;
-    r.animate(dt, sp, { fallen: this.S.hitT > 0.5 || pl.hp <= 0 ? 1 : 0, guard: fighting && sp < 4, punch: pl.swingT > 0 ? 1 - pl.swingT / 0.32 : 0, punchKind: pl.swingKind, hit: pl.hurtT > 0 ? pl.hurtT / 0.35 : 0 });
+    r.animate(dt, sp, { fallen: this.S.hitT > 0.5 || pl.hp <= 0 ? 1 : 0, guard: fighting && sp < 4, punch: !isGun && pl.swingT > 0 ? 1 - pl.swingT / 0.32 : 0, punchKind: pl.swingKind, hit: pl.hurtT > 0 ? pl.hurtT / 0.35 : 0, aim: isGun && pl.aimT > 0, recoil: pl.shootT > 0 ? pl.shootT / 0.12 : 0, twoHand: pl.weapon === "pompali" || pl.weapon === "makineli" });
   };
   WorldView.prototype.playerLook = function () {
     var col = this.opts.playerColor || "#e8903a", o = this.opts.outfit || {};
@@ -965,7 +997,7 @@
     var steps = Math.max(1, Math.min(4, Math.round(dt * 60))), sdt = dt / steps;
     for (var i = 0; i < steps; i++) { var stepInp = i === 0 ? inp : Object.assign({}, inp, { useCar: false, attack: false }); evs = evs.concat(Wd.stepSession(this.W, S, stepInp, sdt, this.opts.pool)); }
     this.time += dt;
-    this.lastDt = dt; this.syncVehicles(dt); this.syncPeds(); this.syncCops(dt); this.syncPickups(); this.updateSignals(); this.handleEvents(evs); this.updateFx(dt); this.updateCamera(dt);
+    this.lastDt = dt; this.syncVehicles(dt); this.syncPeds(); this.syncCops(dt); this.syncGang(dt); this.syncTracers(dt); this.syncPickups(); this.updateSignals(); this.handleEvents(evs); this.updateFx(dt); this.updateCamera(dt);
     var pv = Wd.playerVehicle(S), fx = pv ? pv.x : S.player.x, fz = pv ? pv.z : S.player.z;
     this.sun.position.set(fx + this.sunDir.x * 200, this.sunDir.y * 200, fz + this.sunDir.z * 200); this.sun.target.position.set(fx, 0, fz); this.sun.target.updateMatrixWorld();
     this.sky.position.set(this.camera.position.x, 0, this.camera.position.z);
@@ -992,12 +1024,14 @@
     if (this._map) return this._map;
     var W = this.W, size = 2048, c = document.createElement("canvas"); c.width = c.height = size; var ctx = c.getContext("2d"), s = size / (W.half * 2), X = function (x) { return (x + W.half) * s; };
     ctx.fillStyle = "#2c6e9e"; ctx.fillRect(0, 0, size, size);
+    var turf = (this.S && this.S.turf) || {};
     [W.land, W.island].forEach(function (A) { ctx.fillStyle = "#d8c08a"; ctx.fillRect(X(A.x0), X(A.z0), (A.x1 - A.x0) * s, (A.z1 - A.z0) * s); ctx.fillStyle = "#4f6b38"; ctx.fillRect(X(A.x0 + 28), X(A.z0 + 28), (A.x1 - A.x0 - 56) * s, (A.z1 - A.z0 - 56) * s); });
     ctx.fillStyle = "#8f8c86"; ctx.fillRect(X(W.port.x0), X(W.port.z0), (W.port.x1 - W.port.x0) * s, (W.port.z1 - W.port.z0) * s);
     W.blocks.forEach(function (b) { ctx.fillStyle = b.park ? "#5f8a42" : "#9c988f"; ctx.fillRect(X(b.x0), X(b.z0), (b.x1 - b.x0) * s, (b.z1 - b.z0) * s); });
     W.buildings.forEach(function (b) { ctx.fillStyle = b.place ? (b.color || "#c46a1a") : b.kind === "villa" ? "#c9b49a" : "#6e6c68"; ctx.fillRect(X(b.x - b.w / 2), X(b.z - b.d / 2), b.w * s, b.d * s); });
     ctx.lineCap = "round"; ctx.lineJoin = "round";
     W.roads.forEach(function (rd) { ctx.strokeStyle = rd.kind === "highway" ? "#f2c96a" : rd.kind === "runway" ? "#55575c" : rd.kind === "bridge" ? "#ff8f6a" : "#e8e6df"; ctx.lineWidth = Math.max(2, rd.w * s); ctx.beginPath(); rd.pts.forEach(function (p, i) { if (i) ctx.lineTo(X(p[0]), X(p[1])); else ctx.moveTo(X(p[0]), X(p[1])); }); ctx.stroke(); });
+    (W.gangs || []).forEach(function (g) { var A = g.area, own = turf[g.id]; ctx.fillStyle = own ? "rgba(232,144,58,.22)" : g.color + "33"; ctx.fillRect(X(A.x0), X(A.z0), (A.x1 - A.x0) * s, (A.z1 - A.z0) * s); ctx.strokeStyle = own ? "#e8903a" : g.color; ctx.lineWidth = 3; ctx.setLineDash([12, 8]); ctx.strokeRect(X(A.x0), X(A.z0), (A.x1 - A.x0) * s, (A.z1 - A.z0) * s); ctx.setLineDash([]); ctx.fillStyle = own ? "#e8903a" : g.color; ctx.font = "700 26px sans-serif"; ctx.fillText((own ? "★ Senin · " : "") + g.name, X(A.x0) + 8, X(A.z0) + 30); });
     this._map = { canvas: c, scale: s }; return this._map;
   };
   WorldView.prototype.drawMinimap = function (canvas, route, target) {

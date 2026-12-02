@@ -345,6 +345,16 @@
     // Karakol (nezarethane) ve hastane
     pickHome(function (b) { return b.district === "merkez" && (b.kind === "office" || b.kind === "apartment") && b.w > 16 && b.d > 16; }, function (a, b) { return hypot(a.x + 60, a.z - 60) - hypot(b.x + 60, b.z - 60); }, { id: "karakol", type: "interior", interior: "karakol", name: "Merkez Karakolu", icon: "🚓", color: "#1d3fbf", desc: "Polis karakolu ve nezarethane. Aranıyorsan teslim olabilirsin." });
     pickHome(function (b) { return b.district === "merkez" && b.w > 16 && b.d > 16; }, function (a, b) { return hypot(a.x - 60, a.z + 140) - hypot(b.x - 60, b.z + 140); }, { id: "hastane", type: "hospital", name: "Vault Devlet Hastanesi", icon: "🏥", color: "#e34f4f", desc: "Yaralanınca burada kendine gelirsin. Tedavi: canın dolar." });
+    // Silah dükkânları, berberler, Rıza Baba'nın kahvesi (hikâye)
+    var SHOPS2 = [
+      [function (b) { return b.district === "merkez"; }, [140, 140], { id: "silahci_1", type: "interior", interior: "silahci", name: "Vault Silah & Mühimmat", icon: "🔫", color: "#3a3f46", desc: "Tabanca, pompalı, makineli ve mermi. Atış poligonu arkada." }],
+      [function (b) { return b.district === "sanayi" || b.district === "liman"; }, [200, 380], { id: "silahci_2", type: "interior", interior: "silahci", name: "Liman Av Bayii", icon: "🔫", color: "#6b4a2f", desc: "Av tüfekleri ve mermi; liman fiyatları." }],
+      [function (b) { return b.district === "merkez"; }, [-140, 60], { id: "berber_1", type: "interior", interior: "berber", name: "Makas Berber", icon: "💈", color: "#c8102e", desc: "Saç modeli, saç rengi, sakal." }],
+      [function (b) { return b.district === "sahil" || b.district === "bati"; }, [-400, -60], { id: "berber_2", type: "interior", interior: "berber", name: "Usta Kuaför", icon: "💈", color: "#1d4ed8", desc: "Saç modeli, saç rengi, sakal." }],
+      [function (b) { return b.district === "bati" || b.district === "merkez"; }, [-330, 120], { id: "riza", type: "story", name: "Rıza Baba'nın Kahvesi", icon: "🎩", color: "#8c5a34", desc: "Rıza Baba'nın işleri: borç tahsili, sıcak plaka, kaçış, liman savaşı, büyük vurgun." }]];
+    SHOPS2.forEach(function (q) { pickHome(function (b) { return q[0](b) && b.w > 12 && b.d > 12 && b.h < 60; }, function (a, b) { return hypot(a.x - q[1][0], a.z - q[1][1]) - hypot(b.x - q[1][0], b.z - q[1][1]); }, q[2]); });
+    var nodeIn = function (x0, x1, z0, z1, nx, nz) { return W.nodes.filter(function (n) { return n.x > x0 && n.x < x1 && n.z > z0 && n.z < z1; }).sort(function (a, b) { return hypot(a.x - nx, a.z - nz) - hypot(b.x - nx, b.z - nz); })[0]; };
+    W.storyPts = { selim: nodeIn(-500, 200, 320, 520, -100, 420), car: nodeIn(320, 760, 200, 520, 600, 300), liman: nodeIn(320, 760, 200, 520, 500, 360) };
     // Hurdacı: çalıntı araç alıcısı (limanda, konteynerlerin arkasında)
     // Marina, havacılık, ada: kiralık deniz/hava araçları; park hâlindekiler çalınabilir
     W.places.push({ id: "marina", type: "craft", fleet: ["jetski", "surat", "yat"], name: "Vault Marina", icon: "⚓", color: "#1d8fd8", x: 588, z: -60, radius: 5, desc: "Jetski, sürat teknesi ve yat kirala. Denize açıl!", spawns: { boat: { x: 611, z: -60, h: 0 } } });
@@ -352,6 +362,10 @@
     W.places.push({ id: "ada_marina", type: "craft", fleet: ["jetski", "surat", "yat", "heli"], name: "Fener Koyu Marina", icon: "⚓", color: "#2bb5a0", x: 1228, z: -300, radius: 5, desc: "Adanın doğusunda marina ve helipad.", spawns: { boat: { x: 1251, z: -300, h: 0 }, heli: { x: 1185, z: -390, h: Math.PI / 2 } } });
     W.craftSpots = [{ type: "jetski", x: 607, z: -32, h: 0.3 }, { type: "surat", x: 612, z: -100, h: -0.2 }, { type: "jetski", x: 1252, z: -250, h: 0 }, { type: "yat", x: 1275, z: 40, h: 1.2 },
                     { type: "heli", x: 120, z: -395, h: 0 }, { type: "ucak", x: 75, z: -395, h: 0 }, { type: "heli", x: 1150, z: -400, h: Math.PI / 2 }];
+    // Çeteler ve bölgeleri
+    W.gangs = [{ id: "kartal", name: "Liman Kartalları", color: "#c8102e", area: { x0: 300, x1: 780, z0: 180, z1: 540 } },
+               { id: "kurt", name: "Sanayi Kurtları", color: "#2b6cd6", area: { x0: -540, x1: 260, z0: 300, z1: 540 } },
+               { id: "yilan", name: "Tepe Yılanları", color: "#2fbf71", area: { x0: -540, x1: -20, z0: -540, z1: -300 } }];
     // GTA tarzı can / zırh paketleri (parklar, ara sokaklar, iskele)
     W.pickupSpots = [];
     W.blocks.filter(function (b) { return b.district === "merkez"; }).forEach(function (b, i) { if (i % 3) return; var x = b.x0 + 3, z = b.z0 + 3; if (free(x, z, 0.5, 0.5, 1)) W.pickupSpots.push({ type: i % 2 ? "can" : "zirh", x: x, z: z }); });
@@ -665,7 +679,7 @@
     var S = { W: W, t: 0, rng: rng(opts.seed || 7), vehicles: [], peds: [], nextId: 1, ctx: { t: 0, events: [] }, events: [],
       player: { mode: "foot", x: opts.x || 0, z: opts.z || 0, yaw: opts.yaw || 0, pitch: 0, vehicle: null, vx: 0, vz: 0 },
       wanted: { stars: 0, heat: 0, coolT: 0, bustT: 0, seenT: 0 }, mission: null, race: null, trafficTarget: opts.traffic === undefined ? 24 : opts.traffic, pedTarget: opts.peds === undefined ? 34 : opts.peds,
-      camT: {}, policeNext: 0, cops: [], pickups: [], drops: [] };
+      camT: {}, policeNext: 0, cops: [], pickups: [], drops: [], gang: [], gangHostile: {}, turfKills: {}, turf: {} };
     S.player.hp = 100; S.player.armor = 0; S.player.weapon = "yumruk"; S.player.atkT = 0; S.player.combo = 0;
     S.pickups = (W.pickupSpots || []).map(function (q, i) { return { id: "pk" + i, type: q.type, x: q.x, z: q.z, t: 0 }; });
     return S;
@@ -706,7 +720,7 @@
   }
   function managePeds(W, S, dt) {
     var px = S.player.mode === "car" ? S.player.vehicle.x : S.player.x, pz = S.player.mode === "car" ? S.player.vehicle.z : S.player.z;
-    S.peds = S.peds.filter(function (p) { return hypot(p.x - px, p.z - pz) < 200 && !(p.mode === "flee" && p.t > 12 && hypot(p.x - px, p.z - pz) > 45) && !(p.mode === "ko" && p.t > 40); });
+    S.peds = S.peds.filter(function (p) { return p.story || hypot(p.x - px, p.z - pz) < 200 && !(p.mode === "flee" && p.t > 12 && hypot(p.x - px, p.z - pz) > 45) && !(p.mode === "ko" && p.t > 40); });
     var tries = 0;
     while (S.peds.length < S.pedTarget && tries++ < 10) {
       var L = W.loops[Math.floor(S.rng() * W.loops.length)], per = 2 * (L.x1 - L.x0 + L.z1 - L.z0), s = S.rng() * per, q = loopPoint(L, s);
@@ -729,7 +743,60 @@
     });
   }
   // ---------- Dövüş: yumruk / tekme / sopa; yayalar kaçar ya da karşılık verir ----------
-  var WEAPONS = { yumruk: { dmg: 22, range: 1.5, cd: 0.42, name: "Yumruk" }, sopa: { dmg: 48, range: 2.0, cd: 0.7, name: "Beyzbol sopası" } };
+  var WEAPONS = { yumruk: { dmg: 22, range: 1.5, cd: 0.42, name: "Yumruk", icon: "👊" }, sopa: { dmg: 48, range: 2.0, cd: 0.7, name: "Beyzbol sopası", icon: "🏏" },
+    tabanca: { gun: true, dmg: 34, range: 55, cd: 0.35, spread: 0.03, pellets: 1, name: "Tabanca", icon: "🔫" },
+    pompali: { gun: true, dmg: 16, range: 17, cd: 0.95, spread: 0.11, pellets: 6, name: "Pompalı tüfek", icon: "💥" },
+    makineli: { gun: true, dmg: 14, range: 42, cd: 0.09, spread: 0.06, pellets: 1, auto: true, name: "Makineli", icon: "⚡" } };
+  // görüş hattı: binalar engeller
+  function solidAt(W, x, z) { var nb = W.colGrid.query(x, z, 1); for (var i = 0; i < nb.length; i++) { var c = nb[i]; if ((c.kind === "building" || c.kind === "seawall" || c.kind === "wall") && Math.abs(x - c.x) < c.hx && Math.abs(z - c.z) < c.hz) return true; } return false; }
+  function los(W, x0, z0, x1, z1) { var d = hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 1.2); for (var i = 1; i < n; i++) { if (solidAt(W, x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n)) return false; } return true; }
+  function damageTarget(W, S, o, kind, dmg, fx, fz, push) {
+    var pl = S.player, dx = o.x - fx, dz = o.z - fz, dl = hypot(dx, dz) || 1;
+    o.kx = dx / dl * push; o.kz = dz / dl * push; o.hitT = 0.4;
+    if (kind === "ped") {
+      if (!o.mode || o.mode === "idle") { o.mode = o.brave ? "fight" : "flee"; o.t = 0; o.vx = o.vz = 0; }
+      else if (o.mode === "flee" && o.brave) { o.mode = "fight"; o.t = 0; }
+      o.hp -= dmg; addHeat(S, 1.2, pl.x, pl.z);
+      if (o.hp <= 0) {
+        o.mode = "ko"; o.t = 0; o.fallDir = Math.atan2(dz, dx); addHeat(S, 2.5, pl.x, pl.z);
+        var cash = 10 + Math.floor(S.rng() * 70) + (o.story ? 2000 : 0); S.drops.push({ id: "d" + S.nextId++, type: "para", amount: cash, x: o.x + dx / dl * 0.9, z: o.z + dz / dl * 0.9, t: 0 });
+        S.ctx.events.push({ t: S.t, type: "ko", ped: o.id, x: o.x, z: o.z, story: !!o.story });
+      }
+      scarePeds(S, o.x, o.z, 14);
+    } else if (kind === "cop") {
+      o.hp = (o.hp === undefined ? 150 : o.hp) - dmg; addHeat(S, 6, pl.x, pl.z);
+      if (o.hp <= 0 && !o.ko) { o.ko = true; o.koT = 0; addHeat(S, 10, pl.x, pl.z); S.ctx.events.push({ t: S.t, type: "copKo", x: o.x, z: o.z }); }
+    } else if (kind === "gang") {
+      o.hp -= dmg; S.gangHostile[o.gang] = S.t; o.mode = "fight";
+      if (o.hp <= 0 && !o.ko) { o.ko = true; o.koT = 0; S.turfKills[o.gang] = (S.turfKills[o.gang] || 0) + 1; addHeat(S, 1, pl.x, pl.z); S.ctx.events.push({ t: S.t, type: "gangKo", gang: o.gang, x: o.x, z: o.z, n: S.turfKills[o.gang] });
+        if (S.turfKills[o.gang] >= 10 && !(S.turf || {})[o.gang]) { S.turf = S.turf || {}; S.turf[o.gang] = true; S.ctx.events.push({ t: S.t, type: "turfTaken", gang: o.gang }); S.gang.forEach(function (m) { if (m.gang === o.gang && !m.ko) m.mode = "flee"; }); } }
+    }
+    S.ctx.events.push({ t: S.t, type: "hit", target: kind, id: o.id, dmg: Math.round(dmg), x: o.x, z: o.z });
+  }
+  function targetsFor(S) { var out = []; S.peds.forEach(function (p) { if (p.mode !== "ko") out.push({ o: p, kind: "ped" }); }); (S.cops || []).forEach(function (c) { if (!c.ko) out.push({ o: c, kind: "cop" }); }); (S.gang || []).forEach(function (g) { if (!g.ko) out.push({ o: g, kind: "gang" }); }); return out; }
+  function fireGun(W, S, wp) {
+    var pl = S.player, all = targetsFor(S), aim = pl.yaw, best = null, bd = 1e9;
+    all.forEach(function (t) { var dx = t.o.x - pl.x, dz = t.o.z - pl.z, d = hypot(dx, dz); if (d > wp.range || d < 0.3) return; var da = Math.abs(angDiff(pl.yaw, Math.atan2(dz, dx))); if (da < 0.22 && d * da < 2.5 && d < bd && los(W, pl.x, pl.z, t.o.x, t.o.z)) { bd = d; best = t; } });
+    if (best) aim = Math.atan2(best.o.z - pl.z, best.o.x - pl.x); // yumuşak nişan yardımı
+    var anyHit = false;
+    for (var k = 0; k < wp.pellets; k++) {
+      var a = aim + (S.rng() - 0.5) * 2 * wp.spread * (1 - 0.1 * Math.min(5, pl.aimSkill || 0)), cx = Math.cos(a), cz = Math.sin(a), ex = pl.x + cx * wp.range, ez = pl.z + cz * wp.range, hitT = null;
+      for (var d = 0.6; d < wp.range; d += 0.5) {
+        var x = pl.x + cx * d, z = pl.z + cz * d;
+        if (solidAt(W, x, z)) { ex = x; ez = z; break; }
+        for (var i = 0; i < all.length; i++) { var o = all[i].o; if (Math.abs(o.x - x) < 0.5 && Math.abs(o.z - z) < 0.5 && hypot(o.x - x, o.z - z) < 0.45) { hitT = all[i]; break; } }
+        if (hitT) { ex = x; ez = z; break; }
+        var hv = null; S.vehicles.forEach(function (v) { if (!hv && v !== playerVehicle(S) && !C.isAir(v) && hypot(v.x - x, v.z - z) < v.p.widthM * 0.55) hv = v; });
+        if (hv) { ex = x; ez = z; hv.damage = Math.min(100, (hv.damage || 0) + 2.5); if (hv.ai && hv.ai.type === "traffic") hv.ai.stunT = 2; S.ctx.events.push({ t: S.t, type: "bulletCar", car: hv.id, x: x, z: z }); break; }
+      }
+      if (hitT) { anyHit = true; damageTarget(W, S, hitT.o, hitT.kind, wp.dmg, pl.x, pl.z, wp.pellets > 1 ? 1.5 : 1); }
+      S.ctx.events.push({ t: S.t, type: "shot", by: "player", w: pl.weapon, x0: pl.x + cx * 0.5, z0: pl.z + cz * 0.5, x1: ex, z1: ez, hit: !!hitT });
+    }
+    scarePeds(S, pl.x, pl.z, 35);
+    if (S.wanted.stars > 0 || S.vehicles.some(function (v) { return v.police && hypot(v.x - pl.x, v.z - pl.z) < 70; }) || (S.cops || []).length) addHeat(S, 0.8, pl.x, pl.z);
+    (S.gang || []).forEach(function (g) { if (hypot(g.x - pl.x, g.z - pl.z) < 30) S.gangHostile[g.gang] = S.t; });
+    return anyHit;
+  }
   function hurtPlayer(S, dmg, src) {
     var pl = S.player; if (pl.hp <= 0) return;
     var a = Math.min(pl.armor || 0, dmg * 0.7); pl.armor = (pl.armor || 0) - a; pl.hp = Math.max(0, pl.hp - (dmg - a)); pl.hurtT = 0.35;
@@ -741,7 +808,8 @@
     p.t = (p.t || 0) + dt; p.atkT = Math.max(0, (p.atkT || 0) - dt); p.hitT = Math.max(0, (p.hitT || 0) - dt);
     if (p.mode === "ko") { p.spd = 0; if (p.t > 14 && p.hp > 0) { p.mode = "flee"; p.t = 0; p.hp = 40; } return; }
     var pl = S.player, foot = pl.mode === "foot", tx = p.x, tz = p.z, sp = 0;
-    if (p.mode === "flee") { var ax = p.x - (p.fx !== undefined ? p.fx : px), az = p.z - (p.fz !== undefined ? p.fz : pz), al = hypot(ax, az) || 1; tx = p.x + ax / al * 10; tz = p.z + az / al * 10; sp = 5.2; }
+    if (p.mode === "idle") { sp = 0; if (hypot(px - p.x, pz - p.z) < 10) p.h = Math.atan2(pz - p.z, px - p.x); }
+    else if (p.mode === "flee") { var ax = p.x - (p.fx !== undefined ? p.fx : px), az = p.z - (p.fz !== undefined ? p.fz : pz), al = hypot(ax, az) || 1; tx = p.x + ax / al * 10; tz = p.z + az / al * 10; sp = 5.2; }
     else if (p.mode === "fight") {
       var d = hypot(px - p.x, pz - p.z); tx = px; tz = pz; sp = d > 1.1 ? 4.6 : 0;
       if (!foot || d > 30 || p.t > 40) { p.mode = "flee"; p.t = 0; }
@@ -757,29 +825,18 @@
   }
   function playerAttack(W, S) {
     var pl = S.player, wp = WEAPONS[pl.weapon] || WEAPONS.yumruk; if (pl.mode !== "foot" || pl.atkT > 0 || pl.hp <= 0 || pl.interior) return null;
+    if (wp.gun) {
+      pl.ammo = pl.ammo || {}; if (!(pl.ammo[pl.weapon] > 0)) { pl.atkT = 0.4; S.ctx.events.push({ t: S.t, type: "noAmmo", w: pl.weapon }); return null; }
+      pl.ammo[pl.weapon]--; pl.atkT = wp.cd; pl.shootT = 0.12; pl.aimT = 2.5; fireGun(W, S, wp); return true;
+    }
     pl.atkT = wp.cd; pl.combo = ((pl.combo || 0) + 1) % 3; pl.swingT = 0.32; pl.swingKind = pl.weapon === "sopa" ? "bat" : pl.combo === 2 ? "kick" : pl.combo === 1 ? "hook" : "jab";
     var fx = Math.cos(pl.yaw), fz = Math.sin(pl.yaw), best = null, bd = wp.range + 0.6;
     function consider(o, kind) { var dx = o.x - pl.x, dz = o.z - pl.z, d = hypot(dx, dz); if (d > wp.range + 0.4 || d < 1e-3) return; var dot = (dx * fx + dz * fz) / d; if (dot < 0.45) return; var sc = d - dot * 0.5; if (sc < bd) { bd = sc; best = { o: o, kind: kind }; } }
-    S.peds.forEach(function (p) { if (p.mode !== "ko") consider(p, "ped"); }); (S.cops || []).forEach(function (c) { if (!c.ko) consider(c, "cop"); });
+    targetsFor(S).forEach(function (t) { consider(t.o, t.kind); });
     S.ctx.events.push({ t: S.t, type: "swing", kind: pl.swingKind, hit: !!best });
     if (!best) return null;
-    var o = best.o, dmg = wp.dmg * (pl.swingKind === "kick" ? 1.4 : 1), dx = o.x - pl.x, dz = o.z - pl.z, dl = hypot(dx, dz) || 1;
-    o.kx = dx / dl * (pl.weapon === "sopa" ? 6 : 4); o.kz = dz / dl * (pl.weapon === "sopa" ? 6 : 4); o.hitT = 0.4;
-    if (best.kind === "ped") {
-      if (!o.mode) { o.mode = o.brave ? "fight" : "flee"; o.t = 0; o.vx = o.vz = 0; }
-      else if (o.mode === "flee" && o.brave) { o.mode = "fight"; o.t = 0; }
-      o.hp -= dmg; addHeat(S, 1.2, pl.x, pl.z);
-      if (o.hp <= 0) {
-        o.mode = "ko"; o.t = 0; o.fallDir = Math.atan2(dz, dx); addHeat(S, 2.5, pl.x, pl.z);
-        var cash = 10 + Math.floor(S.rng() * 70); S.drops.push({ id: "d" + S.nextId++, type: "para", amount: cash, x: o.x + fx * 0.6, z: o.z + fz * 0.6, t: 0 });
-        S.ctx.events.push({ t: S.t, type: "ko", ped: o.id, x: o.x, z: o.z });
-      }
-      scarePeds(S, o.x, o.z, 14);
-    } else { // polise saldırı
-      o.hp = (o.hp === undefined ? 150 : o.hp) - dmg; addHeat(S, 6, pl.x, pl.z);
-      if (o.hp <= 0) { o.ko = true; o.koT = 0; addHeat(S, 10, pl.x, pl.z); S.ctx.events.push({ t: S.t, type: "copKo", x: o.x, z: o.z }); }
-    }
-    S.ctx.events.push({ t: S.t, type: "hit", target: best.kind, id: o.id, dmg: Math.round(dmg), x: o.x, z: o.z });
+    var o = best.o, dmg = wp.dmg * (pl.swingKind === "kick" ? 1.4 : 1);
+    damageTarget(W, S, o, best.kind, dmg, pl.x, pl.z, pl.weapon === "sopa" ? 6 : 4);
     return best;
   }
   function updatePickups(W, S, dt) {
@@ -793,6 +850,37 @@
     });
     S.drops = S.drops.filter(function (q) { q.t += dt; if (q.t > 45) return false; if (hypot(q.x - x, q.z - z) < (pv ? 2.6 : 1.3)) { S.ctx.events.push({ t: S.t, type: "pickup", kind: "para", amount: q.amount }); return false; } return true; });
   }
+  // ---------- Çeteler: bölgede gruplar; saldırınca düşmanlaşır, ateş eder; 10 kişiyi yere ser → bölge senin ----------
+  function gangAt(W, S, x, z) { for (var i = 0; i < W.gangs.length; i++) { var g = W.gangs[i], a = g.area; if (!(S.turf || {})[g.id] && x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1) return g; } return null; }
+  function updateGangs(W, S, dt) {
+    var pl = S.player, pv = playerVehicle(S), px = pv ? pv.x : pl.x, pz = pv ? pv.z : pl.z, g = gangAt(W, S, px, pz), foot = !pv;
+    S.gang = S.gang.filter(function (m) { var d = hypot(m.x - px, m.z - pz); return d < 140 && !(m.ko && m.koT > 30) && !(m.mode === "flee" && d > 60); });
+    if (g && S.gang.filter(function (m) { return m.gang === g.id && !m.ko; }).length < 7 && S.t > (S.gangNext || 0)) {
+      S.gangNext = S.t + 4;
+      var pt = randomRoadPoint(W, S.rng, px, pz, 35, 80, {});
+      if (pt && pt.x > g.area.x0 && pt.x < g.area.x1 && pt.z > g.area.z0 && pt.z < g.area.z1) {
+        var ang = S.rng() * 6.28, ox = Math.cos(ang) * 7, oz = Math.sin(ang) * 7, bx = pt.x + ox, bz = pt.z + oz;
+        if (!solidAt(W, bx, bz) && !isWaterAt(W, bx, bz)) for (var k = 0; k < 3; k++) { var mx = bx + (k - 1) * 1.3, mz = bz + (S.rng() - 0.5) * 1.5; if (solidAt(W, mx, mz)) continue; S.gang.push({ id: S.nextId++, gang: g.id, x: mx, z: mz, hx: mx, hz: mz, h: S.rng() * 6.28, hp: 100, mode: "idle", armed: S.rng() < 0.45, t: 0, fireT: 1 + S.rng(), look: S.rng() }); }
+      }
+    }
+    S.gang.forEach(function (m) {
+      m.t += dt; if (m.ko) { m.koT += dt; m.spd = 0; return; }
+      if (m.hitT > 0) { m.hitT -= dt; m.x += (m.kx || 0) * dt; m.z += (m.kz || 0) * dt; m.kx *= Math.pow(0.02, dt); m.kz *= Math.pow(0.02, dt); footCollide(W, m, 0.32); m.spd = 0; return; }
+      var hostile = S.gangHostile[m.gang] !== undefined && S.t - S.gangHostile[m.gang] < 40, d = hypot(px - m.x, pz - m.z), tx = m.hx, tz = m.hz, sp = 0;
+      if (m.mode === "flee") { var al = d || 1; tx = m.x - (px - m.x) / al * 10; tz = m.z - (pz - m.z) / al * 10; sp = 5; }
+      else if (hostile && d < 60) {
+        m.mode = "fight"; m.fireT -= dt; if (m.aimT > 0) m.aimT -= dt;
+        if (m.armed && d > 3 && d < 28) { tx = m.x; tz = m.z; if (m.fireT <= 0) { m.fireT = 1.3 + S.rng() * 0.8; if (los(W, m.x, m.z, px, pz)) { m.aimT = 0.6; var hit = S.rng() < (pv ? 0.2 : 0.3); if (hit) hurtPlayer(S, 7, "gang"); S.ctx.events.push({ t: S.t, type: "shot", by: "gang", x0: m.x, z0: m.z, x1: px + (hit ? 0 : (S.rng() - 0.5) * 4), z1: pz + (hit ? 0 : (S.rng() - 0.5) * 4), hit: hit }); } } if (d > 16) { tx = px; tz = pz; sp = 3.5; } }
+        else if (foot) { tx = px; tz = pz; sp = d > 1.1 ? 4.8 : 0; m.atkT = Math.max(0, (m.atkT || 0) - dt); if (d < 1.35 && m.atkT <= 0) { m.atkT = 1.1; m.punchT = 0.35; hurtPlayer(S, 8, "gang"); } }
+      } else { m.mode = "idle"; if (d < 9) m.h = Math.atan2(pz - m.z, px - m.x); }
+      if (m.punchT > 0) m.punchT -= dt;
+      var dx = tx - m.x, dz = tz - m.z, dl = hypot(dx, dz) || 1, k = 1 - Math.pow(0.003, dt); if (dl < 0.5) sp = 0;
+      m.vx = lerp(m.vx || 0, dx / dl * sp, k); m.vz = lerp(m.vz || 0, dz / dl * sp, k);
+      var ox = m.x, oz = m.z; m.x += m.vx * dt; m.z += m.vz * dt; footCollide(W, m, 0.32); if (isWaterAt(W, m.x, m.z)) { m.x = ox; m.z = oz; }
+      m.spd = hypot(m.vx, m.vz); if (m.mode === "fight") m.h = Math.atan2(pz - m.z, px - m.x); else if (m.spd > 0.3) m.h = Math.atan2(m.vz, m.vx);
+    });
+  }
+  function spawnStoryPed(S, x, z, o) { var p = Object.assign({ id: S.nextId++, x: x, z: z, h: 0, hp: 140, brave: true, mode: "idle", story: true, look: 3, off: 0, speed: 1.2, s: 0, dir: 1, dodgeT: 0, stumbleT: 0 }, o || {}); S.peds.push(p); return p; }
   // Oyuncu yürürken: daire (0,35 m) — binalar, araçlar
   function moveFoot(W, S, input, dt) {
     var pl = S.player, sp = (input.run ? 7.2 : 4.2) * (pl.boostT > 0 ? 1.35 : 1), f = input.fwd || 0, s = input.side || 0, l = hypot(f, s);
@@ -929,7 +1017,12 @@
       else if (P.medium !== "land" || dP > 90) c.mode = "return";
       else c.mode = "chase";
       var tx, tz, sp;
-      if (c.mode === "chase") { tx = P.x; tz = P.z; sp = c.speed; }
+      if (c.mode === "chase") { tx = P.x; tz = P.z; sp = c.speed;
+        c.fireT = (c.fireT || 1) - dt; if (c.aimT > 0) c.aimT -= dt;
+        if (wd.stars >= 3 && dP > 4 && dP < 32 && c.fireT <= 0) { c.fireT = 1.1 + S.rng() * 0.7;
+          if (los(W, c.x, c.z, P.x, P.z)) { c.aimT = 0.6; var hitP = S.rng() < (pv ? 0.25 : 0.38); if (hitP) hurtPlayer(S, 9, "police"); var mx = hitP ? 0 : (S.rng() - 0.5) * 4, mz = hitP ? 0 : (S.rng() - 0.5) * 4; S.ctx.events.push({ t: S.t, type: "shot", by: "cop", x0: c.x, z0: c.z, x1: P.x + mx, z1: P.z + mz, hit: hitP }); }
+        }
+        if (c.aimT > 0) sp = 0; }
       else if (car) { tx = car.x; tz = car.z; sp = c.speed * 0.9; }
       else { tx = c.x + Math.cos(c.h) * 10; tz = c.z + Math.sin(c.h) * 10; sp = 3; }
       var dx = tx - c.x, dz = tz - c.z, d = hypot(dx, dz) || 1, stop = c.mode === "chase" ? (pv ? 2.2 : 0.9) : 1.2;
@@ -1210,7 +1303,9 @@
     var pl = S.player, pv = playerVehicle(S);
     if (pl.mode === "foot" && !pl.interior) moveFoot(W, S, input, dt);
     if (pl.atkT > 0) pl.atkT -= dt; if (pl.swingT > 0) pl.swingT -= dt; if (pl.hurtT > 0) pl.hurtT -= dt;
-    if (input.attack && !pl.interior && pl.hp > 0) playerAttack(W, S);
+    if ((input.attack || (input.fire && (WEAPONS[pl.weapon] || {}).auto)) && !pl.interior && pl.hp > 0) playerAttack(W, S);
+    if (pl.shootT > 0) pl.shootT -= dt; if (pl.aimT > 0) pl.aimT -= dt;
+    if (!pl.interior) updateGangs(W, S, dt);
     if (input.useCar && !pl.interior && !(pv && pv.wrecked && (pv.y || 0) > groundAt(W, pv.x, pv.z) + 1)) { if (pv) exitVehicle(W, S); else { var v0 = nearestEnterable(S, pl.x, pl.z, 3.5); if (v0) enterVehicle(S, v0); else { var tv = nearestCarjack(S, pl.x, pl.z); if (tv) carjack(W, S, tv); } } }
     pv = playerVehicle(S);
     var frozen = S.race && S.race.countdown > 0;
@@ -1265,7 +1360,7 @@
     return { money: money, rep: rep, newBest: newBest, best: rec.best, loss: loss };
   }
 
-  return { WEAPONS: WEAPONS, hurtPlayer: hurtPlayer, playerAttack: playerAttack, scarePeds: scarePeds, HALF: HALF, RING: RING, SEA_X: SEA_X, LAND: LAND, ISLAND: ISLAND, BRIDGE: BRIDGE, Craft: C, isWaterAt: isWaterAt, groundAt: groundAt, spawnCraft: spawnCraft, rentCraft: rentCraft, playerInfo: playerInfo, policeUnits: policeUnits, waterPointNear: waterPointNear, SURF: SURF, SPEED: SPEED, rng: rng, buildCity: buildCity, nearestEdge: nearestEdge, surfaceAt: surfaceAt, areaAt: areaAt, route: route, resample: resample,
+  return { gangAt: gangAt, spawnStoryPed: spawnStoryPed, los: los, fireGun: fireGun, WEAPONS: WEAPONS, hurtPlayer: hurtPlayer, playerAttack: playerAttack, scarePeds: scarePeds, HALF: HALF, RING: RING, SEA_X: SEA_X, LAND: LAND, ISLAND: ISLAND, BRIDGE: BRIDGE, Craft: C, isWaterAt: isWaterAt, groundAt: groundAt, spawnCraft: spawnCraft, rentCraft: rentCraft, playerInfo: playerInfo, policeUnits: policeUnits, waterPointNear: waterPointNear, SURF: SURF, SPEED: SPEED, rng: rng, buildCity: buildCity, nearestEdge: nearestEdge, surfaceAt: surfaceAt, areaAt: areaAt, route: route, resample: resample,
            makeVehicle: makeVehicle, stepVehicle: stepVehicle, collideVehicles: collideVehicles, createSession: createSession, addVehicle: addVehicle, removeVehicle: removeVehicle, playerVehicle: playerVehicle,
            stepSession: stepSession, nearestEnterable: nearestEnterable, nearestPlace: nearestPlace, enterVehicle: enterVehicle, exitVehicle: exitVehicle, addHeat: addHeat,
            startStreetRace: startStreetRace, racePosition: racePosition, cleanupRace: cleanupRace, makeMission: makeMission, abortMission: abortMission, streetRaceReward: streetRaceReward, applyStreetRace: applyStreetRace,
